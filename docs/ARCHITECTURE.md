@@ -25,12 +25,15 @@ agent-project/
 │   │   ├── api/             # HTTP 路由、接收请求和返回结果
 │   │   ├── services/        # 业务规则、工作流及 Agent 协作编排
 │   │   │   ├── planning.py  # PlanningService 主循环 + topo_sort
-│   │   │   └── blackboard.py# 共享黑板
+│   │   │   ├── blackboard.py# 共享黑板
+│   │   │   └── onboarding.py# OnboardingService：澄清→检索推荐→选择→学习计划，内存态会话
 │   │   ├── agents/          # Agent 定义、提示词及模型调用
-│   │   │   ├── llm.py       # LLM core：LLMClient / MockLLM / DeepSeekLLM / make_llm
+│   │   │   ├── llm.py       # 旧 LLM core：LLMClient / MockLLM / DeepSeekLLM（给 planning.py 用）
 │   │   │   ├── base.py      # Agent 基类（role_tag + system_prompt + JSON 解析）
-│   │   │   └── planner.py / executor.py / critic.py
-│   │   ├── schemas/         # API 和 Agent 的输入输出结构（planning.py）
+│   │   │   ├── planner.py / executor.py / critic.py
+│   │   │   └── onboarding/  # LangChain 实现：clarifier / recommender / goal_planner /
+│   │   │                    # retrieval(模拟检索) / llm_factory(ChatOpenAI+DeepSeek)
+│   │   ├── schemas/         # API 和 Agent 的输入输出结构（planning.py、onboarding.py）
 │   │   ├── models/          # 后续业务数据模型，当前为空
 │   │   ├── config.py        # 路径和环境变量配置
 │   │   ├── db.py            # SQLite 连接与事务管理
@@ -83,7 +86,43 @@ main.js 处理交互 → api.js 发起 /api/... 请求
 
 共享代码时忽略 backend/data/，组员启动后会得到自己的数据库。若后续需要共享示例数据，可以增加受 Git 管理的 backend/seed.db，并在首次启动时复制为运行数据库；该机制目前尚未实现。
 
-## 5. Planning 多 Agent 流程
+## 5. Onboarding 最小链路（LangChain）
+
+接收用户目标 → 视情况追问 → 规划检索（用户上下文 + 外部资源）→ 推荐资源供用户选择 → 产出学习计划：
+
+```text
+POST /api/onboarding/start {goal}
+        ↓
+ClarifierAgent 判断信息是否足够 ─ 不够 → 返回追问问题（最多 1 轮）
+        │ 够                              │
+        ↓                    POST /api/onboarding/clarify {session_id, answers}
+RecommenderAgent：
+  1) 规划检索（SearchPlan）：user_context_query + external_queries
+  2) search_user_context / search_external_resources（当前为模拟实现，见下）
+  3) 综合两类检索结果，为候选资源写 key_points / reason
+        ↓
+返回 options 列表（含 title/type/source/url/key_points/reason）供用户选择
+        ↓
+POST /api/onboarding/select {session_id, option_ids}
+        ↓
+GoalPlannerAgent：结合目标、用户上下文、选中的资源，产出 LearningPlan（带依赖的步骤）
+```
+
+- 真实实现（`LLM_PROVIDER=deepseek`）用 **LangChain**：`ChatOpenAI`（指向 DeepSeek）+
+  `with_structured_output(schema, method="function_calling")`（DeepSeek 不支持 OpenAI 的严格
+  `json_schema` 模式，只能走 function-calling）。见 `backend/app/agents/onboarding/llm_factory.py`。
+- `LLM_PROVIDER=mock` 时三个 agent 各自用确定性的 Python 逻辑返回结果，不经过 LangChain，
+  保证测试离线、快速、稳定。
+- **链接/来源/标题等事实字段永远来自检索结果本身**，大模型只负责在候选资源之上写
+  `key_points`/`reason`，不允许它改写或编造这些字段（`RecommenderAgent._merge`）。
+- 两个检索函数当前都是模拟实现，预留了真实接入点（`backend/app/agents/onboarding/retrieval.py`）：
+  - `search_user_context`：未来接真实的用户画像/学习记录（数据库或向量检索）。
+  - `search_external_resources`：未来接真实的爬虫或搜索服务。
+  两者返回结构（`UserContextSnippet`/`ExternalResource`）不变，替换实现时上层代码不用改。
+- 会话状态目前保存在进程内的字典里（`backend/app/services/onboarding.py` 的 `_SESSIONS`），
+  重启服务会丢失，这是为了先跑通最小链路；后续要持久化时只需要替换这部分存取逻辑。
+
+## 6. Planning 多 Agent 流程（更完整的 Plan-Execute-Critic 循环）
 
 ```text
 POST /api/planning/run {goal}
@@ -99,7 +138,7 @@ CriticAgent 审查 ─ 通过 → 返回结果
 Planner/Critic 使用 JSON 模式输出并经 pydantic 校验；结构不合法返回 502，计划存在循环/缺失/重复依赖返回 422。
 当前步骤串行执行、结果不落库；接口为同步调用，真实模型下一次请求可能需要数十秒到数分钟。
 
-## 6. 当前实现与后续范围
+## 7. 当前实现与后续范围
 
 已实现：
 
@@ -118,7 +157,7 @@ Planner/Critic 使用 JSON 模式输出并经 pydantic 校验；结构不合法�
 
 当前采用单服务结构，暂不引入 Redis、任务队列、微服务或专门的 Agent 框架。出现明确需求后再扩展。
 
-## 7. 启动与验证
+## 8. 启动与验证
 
 在仓库根目录执行：
 

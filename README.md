@@ -51,9 +51,22 @@ copy backend\.env.example backend\.env   # macOS/Linux: cp backend/.env.example 
 **`backend/.env` 已被 `.gitignore` 忽略，任何真实密钥都不能提交到仓库。**
 组员各自在本地创建 `.env`，密钥通过私下渠道传递；服务器上用环境变量或服务器本地的 `.env`。
 
-接口：`POST /api/planning/run`，请求体 `{"goal": "...", "max_rounds": 2}`，
-执行 Planner → Executor → Critic 循环（Critic 不通过时重新规划），返回步骤、各步结果、审查意见和事件流。
-可在 http://127.0.0.1:8000/docs 直接试用。
+已有两条相关接口，实现都在 `backend/app/agents/` + `backend/app/services/` + `backend/app/api/` 里：
+
+- `POST /api/planning/run`：`{"goal": "...", "max_rounds": 2}`，执行 Planner → Executor →
+  Critic 循环（Critic 不通过时重新规划），返回步骤、各步结果、审查意见和事件流。
+- **`POST /api/onboarding/start|clarify|select`**：最小链路 Demo，用 **LangChain** 实现。
+  接收目标 → 信息不够时追问（最多一轮）→ 综合检索用户上下文和外部资源后推荐课程/视频/
+  书籍（附链接、来源、关键信息）→ 用户选择 → 产出学习计划。检索目前是模拟实现
+  （见 `backend/app/agents/onboarding/retrieval.py`），预留了真实爬虫/用户数据接入点。
+  三步调用示例：
+  ```powershell
+  curl -X POST http://127.0.0.1:8000/api/onboarding/start -H "Content-Type: application/json" -d '{"goal": "我想学 Python"}'
+  curl -X POST http://127.0.0.1:8000/api/onboarding/clarify -H "Content-Type: application/json" -d '{"session_id": "<上一步返回的 id>", "answers": ["零基础", "每周5小时"]}'
+  curl -X POST http://127.0.0.1:8000/api/onboarding/select -H "Content-Type: application/json" -d '{"session_id": "<同上>", "option_ids": ["<推荐结果里的 option_id>"]}'
+  ```
+
+可在 http://127.0.0.1:8000/docs 直接试用以上接口。
 
 ## 测试
 
