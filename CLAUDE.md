@@ -10,7 +10,11 @@ Learning Planning Assistant：FastAPI + SQLite 后端 + 原生前端；后端里
 - 密钥只存放在 `backend/.env`（git-ignored）里。不要把密钥写进任何会被跟踪的文件，包括文档。
 
 ## 环境与命令（macOS）
-- uv 装在 `~/Library/Python/3.9/bin`，使用前先执行 `export PATH="$HOME/Library/Python/3.9/bin:$PATH"`；Python 3.12 由 uv 管理。
+- **uv、uv 管理的 Python 3.12、uv 缓存都放在项目内的 `.toolchain/`，不碰系统自带的 3.9。** 每个新 shell / 新会话先执行：
+  ```bash
+  source .toolchain/env.sh
+  ```
+  这会把 `PATH`、`UV_PYTHON_INSTALL_DIR`、`UV_CACHE_DIR` 都指到 `.toolchain/` 下。`.toolchain/` 整个被 `.gitignore` 忽略。
 - 安装依赖：`uv sync --project backend`
 - 测试：`uv run --directory backend python -m unittest discover -s tests -v`（测试只用 Mock，不会调用真实 API）
 - 启动：`uv run --project backend python -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000`

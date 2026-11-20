@@ -56,7 +56,7 @@ POST /api/planning/run {goal, max_rounds}
 ## 4. 常用命令（macOS 本机）
 
 ```bash
-export PATH="$HOME/Library/Python/3.9/bin:$PATH"     # uv 所在目录
+source .toolchain/env.sh     # uv / Python 3.12 / 缓存都在项目内，不碰系统 3.9
 uv sync --project backend
 uv run --directory backend python -m unittest discover -s tests -v
 uv run --project backend python -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
@@ -69,7 +69,7 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 |---|---|
 | SSH 密钥 | ✅ `~/.ssh/id_ed25519`，已加到 GitHub，账号 BigOrange074 |
 | git 身份 | ✅ 已设置全局 user.name / user.email |
-| uv / Python | ✅ uv 通过 `pip --user` 安装；Python 3.12 由 uv 安装（系统自带的是 3.9） |
+| uv / Python | ✅ uv 可执行文件、uv 安装的 Python 3.12.16、uv 缓存，全部搬进了项目内 `.toolchain/`（`.gitignore` 忽略）。系统自带的 3.9（`/usr/bin/python3`、`~/Library/Python/3.9`）保持原样未改动。每个新 shell 先 `source .toolchain/env.sh` |
 | DeepSeek key | ✅ 存在本地 `backend/.env`（chmod 600，git-ignored），已用真实调用验证 |
 | gh CLI | ❌ 没有安装，PR 要在 GitHub 网页上创建 |
 | 服务器 | ❌ 用户还没提供；配置方法见 `docs/server-setup.md` |
@@ -97,6 +97,7 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 |---|---|
 | 2026-11-20 | 第一版：在本地独立搭了 `src/agent_planning` 框架（Planner/Executor/Critic + Blackboard + Mock/Claude）。生成 SSH 密钥并配好 GitHub。 |
 | 2026-11-20 | 发现远程已有组员的 FastAPI + SQLite + 前端架构。**放弃本地那套结构**，把代码按层迁入 `backend/app/{agents,services,schemas,api}`；LLM core 换成 DeepSeek（去掉了 Claude 实现，以后可在 `llm.py` 里加回来）；config 改为自动加载 `backend/.env`；新增 `POST /api/planning/run` 和 8 个测试；更新 README、ARCHITECTURE；新增 CONTRIBUTING、CLAUDE.md、server-setup 和本文档。 |
+| 2026-11-20 | 把 uv 可执行文件、uv 管理的 Python 3.12.16、uv 缓存，从用户级目录（`~/Library/Python/3.9/bin`、`~/.local/share/uv`、`~/.cache/uv`）搬进项目内的 `.toolchain/`（整个被 `.gitignore` 忽略），卸载了之前 `pip --user` 装进系统 3.9 用户环境的 uv 包，系统自带的 3.9 恢复原状。新增 `.toolchain/env.sh`，每个新 shell 用 `source .toolchain/env.sh` 代替原来的 PATH 导出。重新 `uv sync` 并跑了 11 个测试，全部通过。 |
 
 ## 8. 新对话开场提示词（可以直接复制）
 
