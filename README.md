@@ -31,7 +31,7 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 ## 数据库
 
 首次启动自动建立 `backend/data/app.db`，使用 Python 内置 sqlite3。
-当前不预设业务表；数据库连接按次创建，正常提交、异常回滚，使用后关闭。
+启动时自动创建 resources 表；数据库连接按次创建，正常提交、异常回滚，使用后关闭。
 数据库路径不受启动工作目录影响。本地数据库和虚拟环境不会提交 Git。
 
 可通过环境变量 `DATABASE_PATH` 覆盖路径，相对路径以 `backend/` 为基准。
@@ -87,3 +87,7 @@ frontend/js/ 中的文件保留供后续接口接入使用，当前首页不引�
 - 分支和 PR 流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - 开发进度与交接见 [docs/HANDOFF.md](docs/HANDOFF.md)。
 - 连接服务器见 [docs/server-setup.md](docs/server-setup.md)。
+
+## 网络资源模块
+
+本地资源表及基础 CRUD、五个备用 LangChain tools 已实现，尚未接入 Onboarding 模拟检索。详见 [资源模块说明](docs/RESOURCES.md)。

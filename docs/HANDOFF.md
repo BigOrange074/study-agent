@@ -137,3 +137,11 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 请先阅读 CLAUDE.md 和 docs/HANDOFF.md，了解背景、协作规则和当前进度，
 然后从「6. 当前状态 / 下一步待办」继续。完成后记得更新 HANDOFF.md。
 ```
+
+## 资源模块整合（2026-11-20）
+
+- 已同步 main 至 63b55be，在 feat/resource-tools 分支恢复本地资源表、CRUD 和五个 LangChain tools，未改动现有 Planning/Onboarding 链路。
+- 依赖沿用远程 pyproject.toml 和 uv.lock，无额外依赖修改；资源模块使用现有 langchain-core。
+- 原本地修改已备份在 git stash 中；用户已确认将资源模块提交并合入 main 推送。
+- 整合后的28项测试全部通过，测试使用临时数据库和 Mock，不调用真实模型。
+- 资源表使用说明见 docs/RESOURCES.md，真实检索接入仍待实现。

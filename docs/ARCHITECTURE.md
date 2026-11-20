@@ -175,3 +175,8 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 ```powershell
 uv run --directory backend python -m unittest discover -s tests -v
 ```
+
+## 资源模块补充
+
+resources 表由启动初始化创建，含15个字段。models/resource.py 定义 SQL，schemas/resource.py 校验输入，services/resources.py 提供 CRUD，tools/resources.py 封装五个 LangChain 工具。
+资源模块尚未替换 Onboarding 的模拟检索，也未新增 HTTP CRUD 接口。见 [RESOURCES.md](RESOURCES.md)。

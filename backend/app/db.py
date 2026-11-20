@@ -24,6 +24,6 @@ def get_connection(database_path: Path | None = None) -> Iterator[sqlite3.Connec
 
 
 def init_database(database_path: Path | None = None) -> None:
-    # Business tables will be added when their fields are defined.
+    from app.models.resource import RESOURCE_SCHEMA
     with get_connection(database_path) as connection:
-        connection.execute("SELECT 1")
+        connection.executescript(RESOURCE_SCHEMA)
