@@ -13,6 +13,7 @@ dependencies = [
     { name = "langchain-openai" },
     { name = "openai" },
     { name = "pydantic" },
+    { name = "requests" },
     { name = "uvicorn" },
 ]
 
@@ -29,6 +30,7 @@ requires-dist = [
     { name = "langchain-openai", specifier = ">=1.8.5" },
     { name = "openai", specifier = ">=3.57,<4" },
     { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "requests", specifier = ">=2.34.2" },
     { name = "uvicorn", specifier = ">=0.30,<1" },
 ]
 
