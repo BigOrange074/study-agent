@@ -17,6 +17,8 @@
 | 技术栈 | 原生 HTML/CSS/JS 前端；FastAPI + Uvicorn；SQLite（内置 sqlite3）；uv 管理依赖；Python 3.12+ |
 | LLM | 暂用 **DeepSeek**（OpenAI 兼容接口），模型 `deepseek-chat`；可以通过 `LLM_PROVIDER` 切换 |
 | Onboarding 链路架构 | **LangChain**（`langchain` / `langchain-openai` 1.x + `ChatOpenAI` 指向 DeepSeek） |
+| 外部资源检索 | 默认 mock；可选 **Apify**（`memo23/xiaohongshu-all-in-one-scraper`，按量计费，见 `docs/APIFY_XHS.md`）。**当前账号是免费额度，这个 actor 对免费账号返回空结果**，见下文"已知限制" |
+| 资源本地缓存 | SQLite `resources` 表 + 5 个 CRUD（另一位组员实现，见 `docs/RESOURCES.md`） |
 | 架构文档 | `docs/ARCHITECTURE.md`（组员写的，以它为准） |
 | 后期计划 | 部署到服务器，让 Claude 直接操作服务器（见 `docs/server-setup.md`） |
 
@@ -45,6 +47,14 @@ POST /api/onboarding/start {goal}
         └→ GoalPlannerAgent 结合目标+用户上下文+选中资源 → LearningPlan
   → agents/onboarding/llm_factory.py: ChatOpenAI(DeepSeek) + with_structured_output(method="function_calling")
 
+  # search_external_resources 的真实分支（EXTERNAL_RETRIEVAL_PROVIDER=apify_xhs）：
+  retrieval.py → resource_cache.search_xiaohongshu_cached(query)
+    1. 先查 resources 表（source="xiaohongshu"），命中 search_queries 就直接返回，不花钱
+    2. 没命中才调 apify_xhs.fetch_notes_raw(query)（真实付费 HTTP 请求）
+    3. 写回 resources 表（复用组员的 create_resource/update_resource），
+       同一条笔记被不同关键词命中时合并 search_queries 标签，不重复存行
+  详见 docs/APIFY_XHS.md（含一个重要的已知限制，见第 5 节）
+
 # 2) Planning 循环（更早实现，原生 openai SDK，非 LangChain）
 POST /api/planning/run {goal, max_rounds}
   → api/planning.py → services/planning.py (PlanningService)
@@ -70,12 +80,15 @@ onboarding 的 agent 都通过 `llm_factory.structured()` 这一个函数拿 run
 | `backend/app/api/planning.py` | 路由：PlanError → 422，LLMError → 502 |
 | `backend/app/main.py` | 注册 health 和 planning 两个路由 |
 | `backend/tests/test_planning.py` | 拓扑排序、Mock 端到端、Critic 不通过后重规划、make_llm、.env 加载、API（mock / 缺 key 返回 502） |
-| `backend/app/agents/onboarding/` | `llm_factory.py`（ChatOpenAI 工厂 + `structured()` 辅助函数）、`retrieval.py`（**两个模拟检索函数**，预留真实接入点）、`clarifier.py`、`recommender.py`、`goal_planner.py` |
+| `backend/app/agents/onboarding/` | `llm_factory.py`（ChatOpenAI 工厂 + `structured()` 辅助函数）、`retrieval.py`（按 `EXTERNAL_RETRIEVAL_PROVIDER` 分发 mock / apify_xhs）、`clarifier.py`、`recommender.py`、`goal_planner.py`、`apify_xhs.py`（Apify 小红书 HTTP 客户端）、`resource_cache.py`（查/写本地资源缓存，复用 `services/resources.py`） |
 | `backend/app/schemas/onboarding.py` | `ClarificationCheck`、`SearchPlan`、`UserContextSnippet`/`ExternalResource`（检索结果）、`ResourceOption`/`CandidateAnnotation`/`RecommendationResult`、`PlanStep`/`LearningPlan`，以及 API 的请求/响应模型 |
 | `backend/app/services/onboarding.py` | `OnboardingService`：`start/clarify/select`；会话状态在进程内字典 `_SESSIONS` 里，**重启即丢失**，后续要持久化只需替换这里的读写 |
 | `backend/app/api/onboarding.py` | 路由：`POST /api/onboarding/{start,clarify,select}`；`OnboardingError` → 404，`LLMError` → 502 |
 | `backend/tests/test_onboarding.py` | 模拟检索结果结构、Clarifier 追问/放行规则、Recommender 事实字段来自检索结果、GoalPlanner 关联选中资源、Service 全链路（含追问轮）、API 全链路 |
-| `backend/.env.example` | 配置模板：DATABASE_PATH、LLM_PROVIDER、DEEPSEEK_API_KEY/BASE_URL/MODEL |
+| `backend/tests/test_apify_xhs.py` | Apify 客户端和资源缓存层的测试，**全部 mock HTTP 和数据库，不花真钱**：缺 token 报错、HTTP 异常包装、note/video 字段映射、同关键词二次查询命中缓存不再调 Apify、同一笔记被两个关键词命中时合并标签不重复建行、`retrieval.py` 按 provider 正确分发 |
+| `backend/app/models/resource.py`、`schemas/resource.py`、`services/resources.py`、`tools/resources.py` | **另一位组员实现**：`resources` 表建表 SQL、`ResourceCreate`/`ResourceUpdate`、5 个 CRUD 函数（create/get/list/update/delete_resource）、对应的 5 个 LangChain `@tool` 封装（`RESOURCE_TOOLS`）。本次 Apify 集成直接复用，没有改动这部分代码本身。详见 `docs/RESOURCES.md` |
+| `docs/APIFY_XHS.md` | Apify 小红书集成说明：怎么开启、成本控制、**已知限制（免费计划返回空结果）**、架构、测试 |
+| `backend/.env.example` | 配置模板：DATABASE_PATH、LLM_PROVIDER、DEEPSEEK_API_KEY/BASE_URL/MODEL、EXTERNAL_RETRIEVAL_PROVIDER、APIFY_* |
 | `scripts/new_branch.sh`、`scripts/sync.sh` | Git 协作脚本（bash） |
 | `CONTRIBUTING.md`、`CLAUDE.md`、`docs/server-setup.md` | 协作流程、给 Claude 的项目说明、服务器连接说明 |
 
@@ -97,29 +110,35 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 | git 身份 | ✅ 已设置全局 user.name / user.email |
 | uv / Python | ✅ uv 可执行文件、uv 安装的 Python 3.12.16、uv 缓存，全部搬进了项目内 `.toolchain/`（`.gitignore` 忽略）。系统自带的 3.9（`/usr/bin/python3`、`~/Library/Python/3.9`）保持原样未改动。每个新 shell 先 `source .toolchain/env.sh` |
 | DeepSeek key | ✅ 存在本地 `backend/.env`（chmod 600，git-ignored），已用真实调用验证 |
+| Apify API token | ✅ 存在本地 `backend/.env`（chmod 600，git-ignored）。**账号是免费计划**（`plan.isPaying: false`，$5 免费额度），`EXTERNAL_RETRIEVAL_PROVIDER` 本地默认仍是 `mock`，没有改成 `apify_xhs`——因为这个 actor 对免费计划返回空结果，见下文 |
 | gh CLI | ❌ 没有安装，PR 要在 GitHub 网页上创建 |
 | 服务器 | ❌ 用户还没提供；配置方法见 `docs/server-setup.md` |
 
 ## 6. 当前状态（新对话从这里接手）
 
-- 当前分支：`feat/planning-agents-deepseek`，基于 `origin/main@9296165`（仍未合并，本次 onboarding 工作继续在这个分支上，没有再开新分支）
-- 测试：23/23 通过（planning 11 个 + onboarding 新增 12 个）
-- 真实 DeepSeek 调用：onboarding 全链路（追问 → 推荐 8 个候选 → 选 2 个 → 生成 6 步学习计划）和 planning 流程都跑通过，一次成功
-- 依赖：新增 `langchain` / `langchain-core` / `langchain-openai`（1.x 系列），`backend/pyproject.toml` 和 `uv.lock` 已更新
-- 提交和推送状态：以 `git status`、`git log origin/main..HEAD` 为准
+- `feat/planning-agents-deepseek` 已经通过 PR #1 合并进 `main`（含 DeepSeek 接入 + Onboarding 最小链路）。另一位组员在 `main` 上又提交了资源表 + 5 个 CRUD（`c69865d`）。
+- 当前分支：`feat/apify-xhs-external-resources`，从最新 `main@c69865d` 切出，**尚未推送/发 PR**（以 `git status`、`git log origin/main..HEAD` 为准）。
+- 测试：35/35 通过（原 28 个 + 新增 7 个 Apify/缓存测试），全部走 mock/打桩，不花钱、不碰网络。
+- 依赖：新增 `requests`（显式直接依赖；此前是 langchain 的传递依赖）。
+- **真实验证过 Apify 调用**（花费 `$0.005`，一次 run）：token 有效、HTTP 调用链路打通，但**返回了 0 条结果**——
+  账号是 Apify 免费计划（`plan.isPaying: false`），这个 actor 对免费计划的"付费查询额度"做了限制，
+  免费计划一律返回空列表（而不是报错）。详见 `docs/APIFY_XHS.md`。
+- 本地 `backend/.env` 里 `EXTERNAL_RETRIEVAL_PROVIDER` 保持 `mock`（没有切到 `apify_xhs`），
+  因为切了也拿不到真实数据，没有意义。
 
 ### 下一步待办
 
-1. 推送分支，在 GitHub 上发 PR 合并到 main，请组员 review（这个分支现在包含 DeepSeek 接入 + Onboarding 最小链路两部分改动）。
-2. 建议：DeepSeek key 在对话里以明文出现过，可以考虑到 DeepSeek 控制台重新生成一个，再更新 `backend/.env`。
-3. 前端接入：封装 `POST /api/onboarding/{start,clarify,select}`，把追问、推荐卡片（含链接/来源）、选择、学习计划做成页面；也接入 `POST /api/planning/run`。
-4. Onboarding 持久化：会话目前在内存字典里，重启丢失；规划结果入库也待做（`models/` + `db.py` 定义表）。
-5. **把两个模拟检索换成真实实现**（`backend/app/agents/onboarding/retrieval.py`）：
-   - `search_user_context`：接入真实的用户画像/学习记录。
-   - `search_external_resources`：接入真实的爬虫或搜索 API，返回结构保持 `ExternalResource` 不变即可。
-6. 体验优化：真实模型的一次请求要几十秒甚至几分钟，可以改成异步任务或流式输出（SSE）。
-7. 学习方向：无依赖步骤并行执行、给 Executor/Recommender 接更多工具、层级规划、统计 token 和耗时、追问轮数做成可配置。
-8. 服务器：用户提供 IP 和用户名后，按 `docs/server-setup.md` 部署，用 Claude 桌面应用的 SSH 会话直接操作服务器。
+1. 推送 `feat/apify-xhs-external-resources`，在 GitHub 上发 PR 合并到 main，请组员 review。
+2. **Apify 免费计划的限制：用户决定暂时搁置**（2026-11-20），不升级付费、也不急着换 actor。
+   在此之前 `EXTERNAL_RETRIEVAL_PROVIDER=apify_xhs` 实际可用性为 0，不要重复花钱重试，也不要
+   主动再提起，除非用户自己提起或有新情况（比如想换一个 actor）。
+3. 建议：DeepSeek key、Apify token 都在对话里以明文出现过，方便的话去对应控制台重新生成，再更新 `backend/.env`。
+4. 前端接入：封装 `POST /api/onboarding/{start,clarify,select}`，把追问、推荐卡片（含链接/来源）、选择、学习计划做成页面；也接入 `POST /api/planning/run`。
+5. Onboarding 持久化：会话目前在内存字典里，重启丢失。
+6. `search_user_context` 仍是模拟实现，待接入真实的用户画像/学习记录。
+7. 体验优化：真实模型的一次请求要几十秒甚至几分钟，可以改成异步任务或流式输出（SSE）。
+8. 学习方向：无依赖步骤并行执行、给 Executor/Recommender 接更多工具、层级规划、统计 token 和耗时、追问轮数做成可配置、`resources` 表接入更多来源（不只是小红书）。
+9. 服务器：用户提供 IP 和用户名后，按 `docs/server-setup.md` 部署，用 Claude 桌面应用的 SSH 会话直接操作服务器。
 
 ## 7. 开发日志
 
@@ -129,6 +148,8 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 | 2026-11-20 | 发现远程已有组员的 FastAPI + SQLite + 前端架构。**放弃本地那套结构**，把代码按层迁入 `backend/app/{agents,services,schemas,api}`；LLM core 换成 DeepSeek（去掉了 Claude 实现，以后可在 `llm.py` 里加回来）；config 改为自动加载 `backend/.env`；新增 `POST /api/planning/run` 和 8 个测试；更新 README、ARCHITECTURE；新增 CONTRIBUTING、CLAUDE.md、server-setup 和本文档。 |
 | 2026-11-20 | 把 uv 可执行文件、uv 管理的 Python 3.12.16、uv 缓存，从用户级目录（`~/Library/Python/3.9/bin`、`~/.local/share/uv`、`~/.cache/uv`）搬进项目内的 `.toolchain/`（整个被 `.gitignore` 忽略），卸载了之前 `pip --user` 装进系统 3.9 用户环境的 uv 包，系统自带的 3.9 恢复原状。新增 `.toolchain/env.sh`，每个新 shell 用 `source .toolchain/env.sh` 代替原来的 PATH 导出。重新 `uv sync` 并跑了 11 个测试，全部通过。 |
 | 2026-11-20 | 新增 Onboarding 最小链路：ClarifierAgent（判断是否需要追问）→ RecommenderAgent（规划检索 + 模拟的用户上下文/外部资源检索 + 综合推荐，事实字段来自检索结果、点评来自模型）→ 用户选择 → GoalPlannerAgent（产出学习计划）。架构按要求用 LangChain（`ChatOpenAI` 指向 DeepSeek + `with_structured_output(method="function_calling")`，因为 DeepSeek 不支持严格 json_schema 模式）。新增 `POST /api/onboarding/{start,clarify,select}` 和 12 个测试（共 23/23 通过），真实 DeepSeek 调用验证过整条链路。继续在 `feat/planning-agents-deepseek` 分支上开发，没有再开新分支。 |
+| 2026-11-20 | 另一位组员在独立会话里完成了资源模块：`feat/resource-tools` 分支新增 `resources` 表、`ResourceCreate`/`ResourceUpdate`、5 个 CRUD 函数和对应的 5 个 LangChain `@tool`，通过 PR 合并进了 `main`（连同更早的 `feat/planning-agents-deepseek` PR）。详见 `docs/RESOURCES.md`。 |
+| 2026-11-20 | 从最新 `main`（含上述资源模块）切出新分支 `feat/apify-xhs-external-resources`，接入 Apify 的小红书 (rednote) 爬虫 `memo23/xiaohongshu-all-in-one-scraper` 作为 `search_external_resources` 的一个真实渠道（`EXTERNAL_RETRIEVAL_PROVIDER=apify_xhs`）：新增 `apify_xhs.py`（HTTP 客户端，成本控制走 `maxTotalChargeUsd` 硬上限 + 最小 `maxResultsPerKeyword=5`）和 `resource_cache.py`（先查 `resources` 表缓存，未命中才真正调用 Apify，并把结果写回去、同一笔记被多个关键词命中时合并标签）。Apify token 存入本地 `backend/.env`（git-ignored）。新增 7 个测试（共 35/35 通过，全部 mock HTTP，不花钱）。做了一次真实调用验证（花费 `$0.005`），发现该账号是 Apify 免费计划，**这个 actor 对免费计划固定返回空结果**（`statusMessage`: "on the free plan the paid-lookup allowance could not be checked"），已记录在 `docs/APIFY_XHS.md`，本地默认仍用 `EXTERNAL_RETRIEVAL_PROVIDER=mock`。|
 
 ## 8. 新对话开场提示词（可以直接复制）
 
@@ -137,11 +158,3 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 请先阅读 CLAUDE.md 和 docs/HANDOFF.md，了解背景、协作规则和当前进度，
 然后从「6. 当前状态 / 下一步待办」继续。完成后记得更新 HANDOFF.md。
 ```
-
-## 资源模块整合（2026-11-20）
-
-- 已同步 main 至 63b55be，在 feat/resource-tools 分支恢复本地资源表、CRUD 和五个 LangChain tools，未改动现有 Planning/Onboarding 链路。
-- 依赖沿用远程 pyproject.toml 和 uv.lock，无额外依赖修改；资源模块使用现有 langchain-core。
-- 原本地修改已备份在 git stash 中；用户已确认将资源模块提交并合入 main 推送。
-- 整合后的28项测试全部通过，测试使用临时数据库和 Mock，不调用真实模型。
-- 资源表使用说明见 docs/RESOURCES.md，真实检索接入仍待实现。

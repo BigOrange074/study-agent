@@ -32,9 +32,11 @@ agent-project/
 │   │   │   ├── base.py      # Agent 基类（role_tag + system_prompt + JSON 解析）
 │   │   │   ├── planner.py / executor.py / critic.py
 │   │   │   └── onboarding/  # LangChain 实现：clarifier / recommender / goal_planner /
-│   │   │                    # retrieval(模拟检索) / llm_factory(ChatOpenAI+DeepSeek)
-│   │   ├── schemas/         # API 和 Agent 的输入输出结构（planning.py、onboarding.py）
-│   │   ├── models/          # 后续业务数据模型，当前为空
+│   │   │                    # retrieval(mock|真实分发) / llm_factory(ChatOpenAI+DeepSeek) /
+│   │   │                    # apify_xhs(小红书爬虫客户端) / resource_cache(查/写本地资源缓存)
+│   │   ├── schemas/         # API 和 Agent 的输入输出结构（planning.py、onboarding.py、resource.py）
+│   │   ├── models/          # resource.py：resources 表的建表 SQL（外部资源本地缓存）
+│   │   ├── tools/           # resources.py：5 个 LangChain 工具（CRUD），见 docs/RESOURCES.md
 │   │   ├── config.py        # 路径和环境变量配置
 │   │   ├── db.py            # SQLite 连接与事务管理
 │   │   └── main.py          # 应用入口、启动初始化和静态文件挂载
@@ -115,10 +117,14 @@ GoalPlannerAgent：结合目标、用户上下文、选中的资源，产出 Lea
   保证测试离线、快速、稳定。
 - **链接/来源/标题等事实字段永远来自检索结果本身**，大模型只负责在候选资源之上写
   `key_points`/`reason`，不允许它改写或编造这些字段（`RecommenderAgent._merge`）。
-- 两个检索函数当前都是模拟实现，预留了真实接入点（`backend/app/agents/onboarding/retrieval.py`）：
-  - `search_user_context`：未来接真实的用户画像/学习记录（数据库或向量检索）。
-  - `search_external_resources`：未来接真实的爬虫或搜索服务。
-  两者返回结构（`UserContextSnippet`/`ExternalResource`）不变，替换实现时上层代码不用改。
+- `search_user_context` 仍是模拟实现，预留了真实接入点。`search_external_resources` 默认也
+  是模拟实现，但已经接入一个真实渠道：`EXTERNAL_RETRIEVAL_PROVIDER=apify_xhs` 时调用 Apify
+  的小红书爬虫，**先查本地缓存（resources 表）再决定要不要真的花钱调用**，详见
+  `docs/APIFY_XHS.md`。两者返回结构（`UserContextSnippet`/`ExternalResource`）始终不变，
+  增加新渠道或替换实现时上层代码不用改。
+  外部资源的本地缓存复用了 `backend/app/services/resources.py` 的 5 个 CRUD（建表、增删改查、
+  LangChain 工具封装，见 `docs/RESOURCES.md`），是另一位组员实现的通用资源表，不是 onboarding
+  专属——本集成只是它的第一个真实调用方。
 - 会话状态目前保存在进程内的字典里（`backend/app/services/onboarding.py` 的 `_SESSIONS`），
   重启服务会丢失，这是为了先跑通最小链路；后续要持久化时只需要替换这部分存取逻辑。
 
