@@ -129,10 +129,9 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 ### 下一步待办
 
 1. 推送 `feat/apify-xhs-external-resources`，在 GitHub 上发 PR 合并到 main，请组员 review。
-2. **决定怎么处理 Apify 免费计划的限制**（二选一，需要用户决定）：
-   - 升级 Apify 账号为付费计划；
-   - 换一个不限制免费账号的小红书/内容平台 actor。
-   在此之前，`EXTERNAL_RETRIEVAL_PROVIDER=apify_xhs` 实际可用性为 0，不要重复花钱重试。
+2. **Apify 免费计划的限制：用户决定暂时搁置**（2026-11-20），不升级付费、也不急着换 actor。
+   在此之前 `EXTERNAL_RETRIEVAL_PROVIDER=apify_xhs` 实际可用性为 0，不要重复花钱重试，也不要
+   主动再提起，除非用户自己提起或有新情况（比如想换一个 actor）。
 3. 建议：DeepSeek key、Apify token 都在对话里以明文出现过，方便的话去对应控制台重新生成，再更新 `backend/.env`。
 4. 前端接入：封装 `POST /api/onboarding/{start,clarify,select}`，把追问、推荐卡片（含链接/来源）、选择、学习计划做成页面；也接入 `POST /api/planning/run`。
 5. Onboarding 持久化：会话目前在内存字典里，重启丢失。
