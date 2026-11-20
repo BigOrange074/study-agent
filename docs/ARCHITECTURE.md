@@ -1,6 +1,6 @@
 # Learning Planning Assistant 架构设计
 
-状态：基础框架已实现；业务功能和 Agent 分工待确认。
+状态：基础框架已实现；Planning 多 Agent 循环（Planner / Executor / Critic）已接入，LLM 暂用 DeepSeek；具体业务功能待确认。
 
 ## 1. 技术与部署
 
@@ -24,8 +24,16 @@ agent-project/
 │   ├── app/
 │   │   ├── api/             # HTTP 路由、接收请求和返回结果
 │   │   ├── services/        # 业务规则、工作流及 Agent 协作编排
+│   │   │   ├── planning.py  # PlanningService 主循环 + topo_sort
+│   │   │   ├── blackboard.py# 共享黑板
+│   │   │   └── onboarding.py# OnboardingService：澄清→检索推荐→选择→学习计划，内存态会话
 │   │   ├── agents/          # Agent 定义、提示词及模型调用
-│   │   ├── schemas/         # API 和 Agent 的输入输出结构
+│   │   │   ├── llm.py       # 旧 LLM core：LLMClient / MockLLM / DeepSeekLLM（给 planning.py 用）
+│   │   │   ├── base.py      # Agent 基类（role_tag + system_prompt + JSON 解析）
+│   │   │   ├── planner.py / executor.py / critic.py
+│   │   │   └── onboarding/  # LangChain 实现：clarifier / recommender / goal_planner /
+│   │   │                    # retrieval(模拟检索) / llm_factory(ChatOpenAI+DeepSeek)
+│   │   ├── schemas/         # API 和 Agent 的输入输出结构（planning.py、onboarding.py）
 │   │   ├── models/          # 后续业务数据模型，当前为空
 │   │   ├── config.py        # 路径和环境变量配置
 │   │   ├── db.py            # SQLite 连接与事务管理
@@ -34,8 +42,11 @@ agent-project/
 │   ├── data/app.db          # 运行时自动创建，不提交 Git
 │   ├── pyproject.toml       # 依赖和项目配置
 │   ├── uv.lock              # 依赖锁文件
-│   └── .env.example         # 环境变量配置示例
-├── docs/                    # 架构和接口文档
+│   ├── .env.example         # 环境变量配置示例
+│   └── .env                 # 本地配置与密钥，不提交 Git
+├── docs/                    # 架构、交接(HANDOFF)、服务器连接文档
+├── scripts/                 # Git 协作脚本
+├── CLAUDE.md / CONTRIBUTING.md
 ├── .gitignore
 └── README.md                # 安装、启动和测试说明
 ```
@@ -59,7 +70,8 @@ main.js 处理交互 → api.js 发起 /api/... 请求
 - main.py 提供 `/` 页面和 `/static/` 静态资源，业务 API 统一使用 `/api` 前缀。
 - api/ 保持简洁，后续通过 schemas/ 定义请求和响应，通过 services/ 执行业务。
 - services/ 决定执行顺序、分支、校验、保存和结束条件；agents/ 负责需要模型理解与决策的子任务。
-- agents/ 的结果需要经过结构和业务校验，才能用于后续操作；具体协作流程尚未实现。
+- agents/ 的结果需要经过结构和业务校验（pydantic schemas），才能用于后续操作。
+- 所有 Agent 只依赖 `LLMClient` 接口，由 `LLM_PROVIDER` 选择实现（mock / deepseek），更换模型只改 `llm.py`。
 - 前端通过 API 访问数据，不直接访问数据库；模型密钥仅保存在后端环境中。
 - models/ 是后续数据结构的预留位置，不代表已接入 ORM。业务表与建表方式在字段确定后补充。
 
@@ -70,11 +82,63 @@ main.js 处理交互 → api.js 发起 /api/... 请求
 每次使用创建独立连接，启用外键检查；正常退出提交事务，出现异常回滚，最后关闭连接。
 默认路径以源文件位置计算，不依赖启动目录。DATABASE_PATH 可以覆盖路径，相对值以 backend/ 为基准。
 
-本地 .env 不提交 Git；当前不会自动读取 .env，需由启动环境设置变量，.env.example 仅作说明。
+本地 backend/.env 不提交 Git；config.py 启动时自动读取它（不覆盖已有环境变量），.env.example 为模板。模型密钥只存在于 .env 或服务器环境变量中。
 
 共享代码时忽略 backend/data/，组员启动后会得到自己的数据库。若后续需要共享示例数据，可以增加受 Git 管理的 backend/seed.db，并在首次启动时复制为运行数据库；该机制目前尚未实现。
 
-## 5. 当前实现与后续范围
+## 5. Onboarding 最小链路（LangChain）
+
+接收用户目标 → 视情况追问 → 规划检索（用户上下文 + 外部资源）→ 推荐资源供用户选择 → 产出学习计划：
+
+```text
+POST /api/onboarding/start {goal}
+        ↓
+ClarifierAgent 判断信息是否足够 ─ 不够 → 返回追问问题（最多 1 轮）
+        │ 够                              │
+        ↓                    POST /api/onboarding/clarify {session_id, answers}
+RecommenderAgent：
+  1) 规划检索（SearchPlan）：user_context_query + external_queries
+  2) search_user_context / search_external_resources（当前为模拟实现，见下）
+  3) 综合两类检索结果，为候选资源写 key_points / reason
+        ↓
+返回 options 列表（含 title/type/source/url/key_points/reason）供用户选择
+        ↓
+POST /api/onboarding/select {session_id, option_ids}
+        ↓
+GoalPlannerAgent：结合目标、用户上下文、选中的资源，产出 LearningPlan（带依赖的步骤）
+```
+
+- 真实实现（`LLM_PROVIDER=deepseek`）用 **LangChain**：`ChatOpenAI`（指向 DeepSeek）+
+  `with_structured_output(schema, method="function_calling")`（DeepSeek 不支持 OpenAI 的严格
+  `json_schema` 模式，只能走 function-calling）。见 `backend/app/agents/onboarding/llm_factory.py`。
+- `LLM_PROVIDER=mock` 时三个 agent 各自用确定性的 Python 逻辑返回结果，不经过 LangChain，
+  保证测试离线、快速、稳定。
+- **链接/来源/标题等事实字段永远来自检索结果本身**，大模型只负责在候选资源之上写
+  `key_points`/`reason`，不允许它改写或编造这些字段（`RecommenderAgent._merge`）。
+- 两个检索函数当前都是模拟实现，预留了真实接入点（`backend/app/agents/onboarding/retrieval.py`）：
+  - `search_user_context`：未来接真实的用户画像/学习记录（数据库或向量检索）。
+  - `search_external_resources`：未来接真实的爬虫或搜索服务。
+  两者返回结构（`UserContextSnippet`/`ExternalResource`）不变，替换实现时上层代码不用改。
+- 会话状态目前保存在进程内的字典里（`backend/app/services/onboarding.py` 的 `_SESSIONS`），
+  重启服务会丢失，这是为了先跑通最小链路；后续要持久化时只需要替换这部分存取逻辑。
+
+## 6. Planning 多 Agent 流程（更完整的 Plan-Execute-Critic 循环）
+
+```text
+POST /api/planning/run {goal}
+        ↓
+PlanningService ─► PlannerAgent 拆解为带依赖的步骤 ─► topo_sort 校验/排序
+        ↓
+ExecutorAgent 按顺序执行每步（读取依赖步骤的结果，写入 Blackboard）
+        ↓
+CriticAgent 审查 ─ 通过 → 返回结果
+        └─ 不通过 → 反馈交给 Planner 重新规划（最多 max_rounds 轮）
+```
+
+Planner/Critic 使用 JSON 模式输出并经 pydantic 校验；结构不合法返回 502，计划存在循环/缺失/重复依赖返回 422。
+当前步骤串行执行、结果不落库；接口为同步调用，真实模型下一次请求可能需要数十秒到数分钟。
+
+## 7. 当前实现与后续范围
 
 已实现：
 
@@ -87,12 +151,13 @@ main.js 处理交互 → api.js 发起 /api/... 请求
 待确认后实现：
 
 - 学习助手的具体业务场景、页面与业务 API。
-- Agent 的角色、输入输出和协作流程。
+- 更多 Agent 角色、工具调用（tool use）、无依赖步骤并行执行。
+- 规划结果入库、前端接入 /api/planning/run、长任务异步化/流式输出。
 - 业务表、数据初始化及后续表结构变更方式。
 
 当前采用单服务结构，暂不引入 Redis、任务队列、微服务或专门的 Agent 框架。出现明确需求后再扩展。
 
-## 6. 启动与验证
+## 8. 启动与验证
 
 在仓库根目录执行：
 
