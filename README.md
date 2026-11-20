@@ -9,11 +9,12 @@
 - `frontend/`：页面、样式、JavaScript 与静态资源。
 - `backend/app/api/`：HTTP 路由。
 - `backend/app/services/`：业务流程和编排。
-- `backend/app/agents/`：Agent 定义及提示词。
+- `backend/app/agents/`：Agent 定义、提示词及 LLM core（`llm.py`，当前接 DeepSeek）。
 - `backend/app/schemas/`：输入输出结构。
 - `backend/app/models/`：后续业务数据模型。
 - `backend/tests/`：数据库与 API 测试。
-- `docs/`：项目文档。
+- `docs/`：项目文档（架构、交接文档 HANDOFF、服务器连接）。
+- `scripts/`：Git 协作辅助脚本（macOS/Linux）。
 
 ## 安装和启动
 
@@ -34,11 +35,25 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 数据库路径不受启动工作目录影响。本地数据库和虚拟环境不会提交 Git。
 
 可通过环境变量 `DATABASE_PATH` 覆盖路径，相对路径以 `backend/` 为基准。
-`.env.example` 仅为配置示例，应用不会自动加载 `.env`：
+也可以写在 `backend/.env` 中（见下节），已存在的环境变量优先。
+
+## 模型配置（DeepSeek）与密钥
+
+Agent 通过 `backend/app/agents/llm.py` 调用模型，`LLM_PROVIDER` 选择实现：
+`mock`（离线，默认，测试使用）或 `deepseek`（OpenAI 兼容接口）。
 
 ```powershell
-$env:DATABASE_PATH = 'data/app.db'
+copy backend\.env.example backend\.env   # macOS/Linux: cp backend/.env.example backend/.env
+# 编辑 backend/.env：LLM_PROVIDER=deepseek，并填写 DEEPSEEK_API_KEY
 ```
+
+启动时会自动读取 `backend/.env`，不会覆盖已有的环境变量。
+**`backend/.env` 已被 `.gitignore` 忽略，任何真实密钥都不能提交到仓库。**
+组员各自在本地创建 `.env`，密钥通过私下渠道传递；服务器上用环境变量或服务器本地的 `.env`。
+
+接口：`POST /api/planning/run`，请求体 `{"goal": "...", "max_rounds": 2}`，
+执行 Planner → Executor → Critic 循环（Critic 不通过时重新规划），返回步骤、各步结果、审查意见和事件流。
+可在 http://127.0.0.1:8000/docs 直接试用。
 
 ## 测试
 
@@ -53,3 +68,9 @@ uv run --directory backend python -m unittest discover -s tests -v
 首页来自原 ai-study-workbench.html，现位于 frontend/index.html，保留内嵌样式和脚本。
 对话、学习进度等目前为前端模拟数据，尚未接入真实模型或数据库业务接口。
 frontend/js/ 中的文件保留供后续接口接入使用，当前首页不引用这些文件。
+
+## 协作与交接
+
+- 分支和 PR 流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 开发进度与交接见 [docs/HANDOFF.md](docs/HANDOFF.md)。
+- 连接服务器见 [docs/server-setup.md](docs/server-setup.md)。

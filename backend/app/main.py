@@ -4,7 +4,8 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.health import router
+from app.api.health import router as health_router
+from app.api.planning import router as planning_router
 from app.config import FRONTEND_DIR
 from app.db import init_database
 
@@ -16,7 +17,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Learning Planning Assistant", lifespan=lifespan)
-app.include_router(router, prefix="/api")
+app.include_router(health_router, prefix="/api")
+app.include_router(planning_router, prefix="/api")
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
 

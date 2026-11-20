@@ -3,7 +3,11 @@ name = "5584project-group12"
 version = "0.1.0"
 description = "Learning Planning Assistant"
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1"]
+dependencies = [
+    "fastapi>=0.115,<1",
+    "openai>=3.57,<4",
+    "uvicorn>=0.30,<1",
+]
 
 [dependency-groups]
 dev = ["httpx>=0.27,<1"]
