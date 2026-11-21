@@ -44,18 +44,29 @@ def get_deepseek_settings() -> dict[str, str]:
     }
 
 
-def get_external_retrieval_provider() -> str:
-    # mock（默认、免费、测试专用）| apify_xhs（真实调用 Apify，按量计费）
-    return os.environ.get("EXTERNAL_RETRIEVAL_PROVIDER", "mock").strip().lower()
+def get_external_retrieval_providers() -> list[str]:
+    """外部资源检索渠道，逗号分隔，可以同时启用多个：mock（默认、免费、测试专用）、
+    apify_xhs（Apify 小红书爬虫，按量计费）、youtube（YouTube Data API，免费配额）。"""
+    raw = os.environ.get("EXTERNAL_RETRIEVAL_PROVIDER", "mock").strip().lower()
+    providers = [p.strip() for p in raw.split(",") if p.strip()]
+    return providers or ["mock"]
 
 
 def get_apify_settings() -> dict[str, str]:
     """Apify 是按量计费的第三方服务；这里的限额都应该尽量保守，避免测试时超支。"""
     return {
         "api_token": os.environ.get("APIFY_API_TOKEN", ""),
-        "xhs_actor_id": os.environ.get("APIFY_XHS_ACTOR_ID", "memo23/xiaohongshu-all-in-one-scraper"),
-        # 该 actor 要求 maxResultsPerKeyword 至少为 5，这里保持最小值以控制成本。
+        "xhs_actor_id": os.environ.get("APIFY_XHS_ACTOR_ID", "vulnv/xiaohongshu-scraper"),
         "max_results_per_keyword": os.environ.get("APIFY_MAX_RESULTS_PER_KEYWORD", "5"),
         # 单次 run 的硬性费用上限（美元），由 Apify 在超出时自动停止，而不是我们自己估算。
         "max_total_charge_usd": os.environ.get("APIFY_MAX_TOTAL_CHARGE_USD", "0.2"),
+    }
+
+
+def get_youtube_settings() -> dict[str, str]:
+    """YouTube Data API v3：免费配额按"单位"计费（search.list 每次 100 单位，每天默认 10000 单位），
+    不是金钱，但仍然有限，这里的 max_results 保持较小以节省配额。"""
+    return {
+        "api_key": os.environ.get("YOUTUBE_API_KEY", ""),
+        "max_results": os.environ.get("YOUTUBE_MAX_RESULTS", "5"),
     }

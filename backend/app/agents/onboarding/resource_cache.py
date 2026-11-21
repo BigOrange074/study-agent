@@ -1,70 +1,85 @@
-"""外部资源的本地缓存层：优先查 resources 表，没有命中才真正调用 Apify（省钱，按量计费）。
+"""外部资源的本地缓存层：优先查 resources 表，没有命中才真正调用付费/限额接口（省钱/省配额）。
 
-数据库访问全部复用 backend/app/services/resources.py 提供的 CRUD（teammate 实现），
-这里只做两件事：按关键词匹配本地缓存、把新抓到的结果写回去并在重复命中时合并搜索词标签，
-不重复定义任何 SQL 或表结构。
+数据库访问全部复用 backend/app/services/resources.py 提供的 CRUD（teammate 实现），这里只做
+一件通用的事：按关键词匹配本地缓存、把新抓到的结果写回去，并在重复命中时合并搜索词标签，不
+重复定义任何 SQL 或表结构。每个真实渠道（apify_xhs、youtube...）只需要提供一个 fetch 函数，
+不需要各自实现缓存逻辑——见 search_with_cache()。
 """
-from app.agents.onboarding import apify_xhs
+from dataclasses import dataclass, field
+from typing import Callable
+
 from app.schemas.onboarding import ExternalResource
 from app.schemas.resource import ResourceCreate, ResourceUpdate
 from app.services import resources as resource_service
 
-_SOURCE = "xiaohongshu"
-_CACHE_SCAN_LIMIT = 100  # resources 表 CRUD 的 limit 上限就是 100；Apify 预算很小，线性扫描足够
+_CACHE_SCAN_LIMIT = 100  # resources 表 CRUD 的 limit 上限就是 100；每个渠道的数据量不会大，线性扫描足够
+
+# resources 表里的 source 是内部标识（英文，参与唯一约束），这里映射成展示给用户的中文/品牌名。
+_DISPLAY_SOURCE = {"xiaohongshu": "小红书", "youtube": "YouTube"}
+_RESOURCE_ID_PREFIX = {"xiaohongshu": "xhs", "youtube": "yt"}
 
 
-def search_xiaohongshu_cached(query: str) -> list[ExternalResource]:
-    """先查本地缓存；命中就直接返回、不花钱。没有命中才真正调用 Apify，并把结果写回缓存。"""
-    cached = _find_cached(query)
+@dataclass
+class CacheableItem:
+    """一次真实检索命中的单条结果：resource 是展示给用户的事实字段（标题/链接/来源/简介），
+    author/content/metadata 是额外要存进 resources 表、但不直接展示的信息。"""
+
+    source_id: str
+    resource: ExternalResource
+    author: str | None = None
+    content: str | None = None
+    metadata: dict = field(default_factory=dict)
+
+
+def search_with_cache(source: str, query: str, fetch: Callable[[str], list[CacheableItem]]) -> list[ExternalResource]:
+    """先查本地缓存；命中就直接返回、不花钱/不耗配额。没有命中才真正调用 fetch，并把结果写回缓存。"""
+    cached = _find_cached(source, query)
     if cached:
         return cached
-    raw_items = apify_xhs.fetch_notes_raw(query)
-    return [_persist(item, query) for item in raw_items]
+    items = fetch(query)
+    return [_persist(source, item, query) for item in items]
 
 
-def _find_cached(query: str) -> list[ExternalResource]:
-    rows = resource_service.list_resources(source=_SOURCE, limit=_CACHE_SCAN_LIMIT)
+def _find_cached(source: str, query: str) -> list[ExternalResource]:
+    rows = resource_service.list_resources(source=source, limit=_CACHE_SCAN_LIMIT)
     hits = [row for row in rows if query in row["metadata"].get("search_queries", [])]
     return [_row_to_external_resource(row) for row in hits]
 
 
 def _row_to_external_resource(row: dict) -> ExternalResource:
+    prefix = _RESOURCE_ID_PREFIX.get(row["source"], row["source"])
     return ExternalResource(
-        resource_id=f"xhs-{row['source_id']}",
-        title=row["title"] or "（无标题笔记）",
+        resource_id=f"{prefix}-{row['source_id']}",
+        title=row["title"] or "（无标题）",
         type=row["resource_type"],
-        source="小红书",
+        source=_DISPLAY_SOURCE.get(row["source"], row["source"]),
         url=row["url"],
-        summary=row["description"] or "（该笔记没有正文内容）",
+        summary=row["description"] or "（没有简介）",
     )
 
 
-def _persist(item: dict, query: str) -> ExternalResource:
-    resource = apify_xhs.to_external_resource(item)
-    note_id = item["noteId"]
-    metadata = apify_xhs.build_resource_metadata(item, query)
+def _persist(source: str, item: CacheableItem, query: str) -> ExternalResource:
     try:
         resource_service.create_resource(ResourceCreate(
-            source=_SOURCE,
-            source_id=note_id,
-            resource_type=resource.type,
-            url=resource.url,
-            title=resource.title,
-            author=item.get("authorName"),
-            description=resource.summary,
-            content=(item.get("text") or None),
-            metadata=metadata,
-            fetched_at=apify_xhs.now_utc(),
+            source=source,
+            source_id=item.source_id,
+            resource_type=item.resource.type,
+            url=item.resource.url,
+            title=item.resource.title,
+            author=item.author,
+            description=item.resource.summary,
+            content=item.content,
+            metadata=item.metadata,
         ))
     except resource_service.ResourceConflictError:
-        # 上次搜别的关键词时已经存过这条笔记：只补上这次命中的搜索词，不重复写整行。
-        _merge_query_tag(note_id, resource.url, query)
-    return resource
+        # 上次搜别的关键词时已经存过这条数据：只补上这次命中的搜索词，不重复写整行。
+        _merge_query_tag(source, item.source_id, item.resource.url, query)
+    return item.resource
 
 
-def _merge_query_tag(source_id: str, url: str, query: str) -> None:
+def _merge_query_tag(source: str, source_id: str, url: str, query: str) -> None:
     existing = next(
-        (row for row in resource_service.list_resources(source=_SOURCE, limit=_CACHE_SCAN_LIMIT)
+        (row for row in resource_service.list_resources(source=source, limit=_CACHE_SCAN_LIMIT)
          if row["source_id"] == source_id or row["url"] == url),
         None,
     )

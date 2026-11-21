@@ -32,8 +32,9 @@ agent-project/
 │   │   │   ├── base.py      # Agent 基类（role_tag + system_prompt + JSON 解析）
 │   │   │   ├── planner.py / executor.py / critic.py
 │   │   │   └── onboarding/  # LangChain 实现：clarifier / recommender / goal_planner /
-│   │   │                    # retrieval(mock|真实分发) / llm_factory(ChatOpenAI+DeepSeek) /
-│   │   │                    # apify_xhs(小红书爬虫客户端) / resource_cache(查/写本地资源缓存)
+│   │   │                    # retrieval(多渠道分发) / llm_factory(ChatOpenAI+DeepSeek) /
+│   │   │                    # apify_xhs / youtube(两个真实检索渠道客户端) /
+│   │   │                    # resource_cache(通用本地缓存) / external_errors(错误基类)
 │   │   ├── schemas/         # API 和 Agent 的输入输出结构（planning.py、onboarding.py、resource.py）
 │   │   ├── models/          # resource.py：resources 表的建表 SQL（外部资源本地缓存）
 │   │   ├── tools/           # resources.py：5 个 LangChain 工具（CRUD），见 docs/RESOURCES.md
@@ -118,13 +119,15 @@ GoalPlannerAgent：结合目标、用户上下文、选中的资源，产出 Lea
 - **链接/来源/标题等事实字段永远来自检索结果本身**，大模型只负责在候选资源之上写
   `key_points`/`reason`，不允许它改写或编造这些字段（`RecommenderAgent._merge`）。
 - `search_user_context` 仍是模拟实现，预留了真实接入点。`search_external_resources` 默认也
-  是模拟实现，但已经接入一个真实渠道：`EXTERNAL_RETRIEVAL_PROVIDER=apify_xhs` 时调用 Apify
-  的小红书爬虫，**先查本地缓存（resources 表）再决定要不要真的花钱调用**，详见
-  `docs/APIFY_XHS.md`。两者返回结构（`UserContextSnippet`/`ExternalResource`）始终不变，
-  增加新渠道或替换实现时上层代码不用改。
-  外部资源的本地缓存复用了 `backend/app/services/resources.py` 的 5 个 CRUD（建表、增删改查、
-  LangChain 工具封装，见 `docs/RESOURCES.md`），是另一位组员实现的通用资源表，不是 onboarding
-  专属——本集成只是它的第一个真实调用方。
+  是模拟实现，但已经接入两个真实渠道：`EXTERNAL_RETRIEVAL_PROVIDER` 设为 `apify_xhs`、
+  `youtube` 或两者逗号分隔同时启用（`apify_xhs,youtube`），分别调用 Apify 小红书爬虫和
+  YouTube Data API，**先查本地缓存（resources 表）再决定要不要真的调用外部接口**（省钱/省
+  配额），详见 `docs/EXTERNAL_RESOURCES.md`。返回结构（`UserContextSnippet`/`ExternalResource`）
+  始终不变，增加新渠道或替换实现时上层代码不用改。
+  外部资源的本地缓存通过通用层 `resource_cache.py`（`CacheableItem` + `search_with_cache()`）
+  复用 `backend/app/services/resources.py` 的 5 个 CRUD（建表、增删改查、LangChain 工具封装，
+  见 `docs/RESOURCES.md`），是另一位组员实现的通用资源表，不是 onboarding 专属——这两个渠道
+  和另一位组员的"材料上传"功能（`source="upload"`）共用同一张表，用 `source` 字段区分。
 - 会话状态目前保存在进程内的字典里（`backend/app/services/onboarding.py` 的 `_SESSIONS`），
   重启服务会丢失，这是为了先跑通最小链路；后续要持久化时只需要替换这部分存取逻辑。
 
@@ -185,4 +188,5 @@ uv run --directory backend python -m unittest discover -s tests -v
 ## 资源模块补充
 
 resources 表由启动初始化创建，含15个字段。models/resource.py 定义 SQL，schemas/resource.py 校验输入，services/resources.py 提供 CRUD，tools/resources.py 封装五个 LangChain 工具。
-资源模块尚未替换 Onboarding 的模拟检索，也未新增 HTTP CRUD 接口。见 [RESOURCES.md](RESOURCES.md)。
+资源模块已被 Onboarding 的 Apify/YouTube 真实检索渠道复用作本地缓存（见第 5 节），
+但仍未新增 HTTP CRUD 接口。见 [RESOURCES.md](RESOURCES.md)。

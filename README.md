@@ -95,4 +95,6 @@ frontend/js/ 中的文件保留供后续接口接入使用，当前首页不引�
 
 ## 网络资源模块
 
-本地资源表及基础 CRUD、五个备用 LangChain tools 已实现，尚未接入 Onboarding 模拟检索。详见 [资源模块说明](docs/RESOURCES.md)。
+本地资源表及基础 CRUD、五个备用 LangChain tools 已实现（见 [资源模块说明](docs/RESOURCES.md)）。
+已接入两个真实检索渠道（Apify 小红书 + YouTube Data API），默认关闭，走离线模拟数据；
+怎么开启、各自的已知限制，见 [外部资源检索说明](docs/EXTERNAL_RESOURCES.md)。
