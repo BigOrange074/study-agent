@@ -71,7 +71,8 @@ copy backend\.env.example backend\.env   # macOS/Linux: cp backend/.env.example 
   curl -X POST http://127.0.0.1:8000/api/onboarding/select -H "Content-Type: application/json" -d '{"session_id": "<同上>", "option_ids": ["<推荐结果里的 option_id>"]}'
   ```
 
-可在 http://127.0.0.1:8000/docs 直接试用以上接口。
+可在 http://127.0.0.1:8000/docs 直接试用以上接口，也可以打开 http://127.0.0.1:8000/onboarding
+（或从首页侧边栏点"学习规划"）用页面点击体验完整流程。
 
 ## 测试
 

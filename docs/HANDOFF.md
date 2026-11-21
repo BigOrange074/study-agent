@@ -1,6 +1,6 @@
 # 开发交接文档（HANDOFF）
 
-最后更新：2026-11-21（本会话新增 Apify/YouTube 外部检索渠道）
+最后更新：2026-11-21（本会话新增 Apify/YouTube 外部检索渠道 + onboarding 前端页面）
 
 ## 当前状态与开发日志
 
@@ -20,9 +20,21 @@ Data API**（`search.list`，免费配额按单位计费）作为第二个真实
 缓存层（`resource_cache.py` 通用化，支持任意渠道，不是 Apify 专属），命中缓存不花钱/不耗配
 额。`EXTERNAL_RETRIEVAL_PROVIDER` 改成逗号分隔，可以同时启用多个（如
 `apify_xhs,youtube`）。新增 12 个测试（共 63/63 通过，全部 mock，不花钱不耗配额）。做过一次
-两个渠道一起的真实调用验证（Apify 花费 `$0.045` 累计、YouTube 消耗配额但免费）。**前端目前
-没有对应的页面**可以接这两个渠道——只有主聊天页和材料练习页，onboarding 链路本身还没有
-UI，需要先有页面才能展示"推荐资源卡片"。详见 `docs/EXTERNAL_RESOURCES.md`。
+两个渠道一起的真实调用验证（Apify 花费 `$0.045` 累计、YouTube 消耗配额但免费）。详见
+`docs/EXTERNAL_RESOURCES.md`。
+
+**Onboarding 前端页面已补上**：用户收到一份别人转发的本地文件 `ai-study-agent.html`（从未
+进过 git，只是本地孤立文件），里面是一份跟 Onboarding 流程几乎一样但完全用假数据写死的
+聊天式 UI 原型（`detectTopic`/`buildPlan` 全是硬编码，没有一行调真实接口）。沿用了它的
+界面外壳（聊天记录 + 右侧工作台抽屉），把假逻辑换成真的调用
+`POST /api/onboarding/{start,clarify,select}`：新增 `frontend/onboarding.html`，
+`backend/app/main.py` 加了 `GET /onboarding` 路由，`frontend/index.html` 侧边栏加了一行
+入口链接（和"材料练习"并排）。原型里的"日程"/"进度"两个标签页去掉了（后端没有对应数据，
+不展示假的），只留"资料"（推荐资源，可勾选）和"计划"（学习步骤）。原始原型文件存档在
+`docs/design-reference/ai-study-agent.html`，根目录下的重复文件已删除。用
+`LLM_PROVIDER=mock EXTERNAL_RETRIEVAL_PROVIDER=mock` 在终端里手动跑了一遍完整点击流程
+（追问 → 勾选资源 → 生成计划），确认可用；63 个测试没有因为这次改动受影响（前端 HTML 不
+在 unittest 覆盖范围内，这步靠手动验证）。
 
 以下为原有模块交接资料。
 
@@ -162,13 +174,13 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 1. 推送 `feat/apify-vulnv-youtube-sources`，在 GitHub 上发 PR 合并到 main，请组员 review。
 2. 建议：DeepSeek key、Apify token、YouTube key 都在对话里以明文出现过，方便的话去对应控制台
    重新生成，再更新 `backend/.env`。
-3. **前端还没有 onboarding 页面**：目前只有主聊天页 `frontend/index.html` 和材料练习页
-   `frontend/learning.html`。要把这两个外部检索渠道展示给用户看，得先给 onboarding 链路
-   （`/api/onboarding/start|clarify|select`）做一个独立页面，参考 `learning.html` 的做法：
-   追问表单 → 推荐资源卡片（带链接/来源/关键信息）→ 选择 → 学习计划。
+3. ~~前端还没有 onboarding 页面~~ **已完成**：`frontend/onboarding.html`，路由 `/onboarding`，
+   详见上方"当前状态"一节和 `docs/design-reference/`。后续可以再打磨细节（比如追问环节改成
+   逐条输入而不是整段换行回答、推荐卡片的视觉样式）。
 4. Onboarding 持久化：会话目前在内存字典里，重启丢失。
 5. `search_user_context` 仍是模拟实现，待接入真实的用户画像/学习记录。
-6. 体验优化：真实模型的一次请求要几十秒甚至几分钟，可以改成异步任务或流式输出（SSE）。
+6. 体验优化：真实模型的一次请求要几十秒甚至几分钟，可以改成异步任务或流式输出（SSE），
+   `frontend/onboarding.html` 目前是同步等待，没有任何加载态以外的反馈。
 7. 学习方向：无依赖步骤并行执行、给 Executor/Recommender 接更多工具、层级规划、统计 token 和
    耗时、追问轮数做成可配置、`resources` 表接入更多来源。
 8. 服务器：用户提供 IP 和用户名后，按 `docs/server-setup.md` 部署，用 Claude 桌面应用的 SSH 会话直接操作服务器。
@@ -185,6 +197,7 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 | 2026-11-20 | 从最新 `main`（含上述资源模块）切出新分支 `feat/apify-xhs-external-resources`，接入 Apify 的小红书 (rednote) 爬虫 `memo23/xiaohongshu-all-in-one-scraper` 作为 `search_external_resources` 的一个真实渠道（`EXTERNAL_RETRIEVAL_PROVIDER=apify_xhs`）：新增 `apify_xhs.py`（HTTP 客户端，成本控制走 `maxTotalChargeUsd` 硬上限 + 最小 `maxResultsPerKeyword=5`）和 `resource_cache.py`（先查 `resources` 表缓存，未命中才真正调用 Apify，并把结果写回去、同一笔记被多个关键词命中时合并标签）。Apify token 存入本地 `backend/.env`（git-ignored）。新增 7 个测试（共 35/35 通过，全部 mock HTTP，不花钱）。做了一次真实调用验证（花费 `$0.005`），发现该账号是 Apify 免费计划，**这个 actor 对免费计划固定返回空结果**（`statusMessage`: "on the free plan the paid-lookup allowance could not be checked"），已记录在当时的 `docs/APIFY_XHS.md`（后续重命名为 `docs/EXTERNAL_RESOURCES.md`），本地默认仍用 `EXTERNAL_RETRIEVAL_PROVIDER=mock`。PR #2 已合并进 main。 |
 | 2026-11-20 | 另一位组员在 `main` 上新增了独立的材料练习功能（`3a1f571`）：材料提取链 + 两个 LangChain Agent，支持上传、现场出题、AI 判分，新增 `/learning` 页面和四张表，复用 `resources` 表（`source="upload"`）。详见 `docs/LEARNING_FEATURE_IMPLEMENTATION.md`。本会话没有参与这部分开发，只是同步到了最新 main。 |
 | 2026-11-21 | 从最新 `main`（含材料练习功能）切出新分支 `feat/apify-vulnv-youtube-sources`。**换了一个 Apify actor**：用户提供了 `vulnv/xiaohongshu-scraper`，改用官方 `apify-client` SDK（替换第一版手写的 `requests` 调用）。实测该账号免费计划下**真的能拿到数据**（第一次调用返回 10 条真实笔记，花费 `$0.04`），但有"每天 10 条结果"的全局配额，第三次调用（含和 YouTube 一起的组合调用）就已用尽，返回 0 条但不报错。新增 **YouTube Data API** 渠道（`youtube.py`，`requests` 直接调 `search.list`），真实调用验证过，返回 5 个真实视频，消耗免费配额（非金钱）。把 `resource_cache.py` 从"小红书专属"重构成通用缓存层（`CacheableItem` + `search_with_cache()`），`retrieval.py` 的 `EXTERNAL_RETRIEVAL_PROVIDER` 改成逗号分隔、支持多渠道聚合；新增 `external_errors.py` 统一错误基类，`api/onboarding.py` 一并捕获为 502。新增 12 个测试（共 63/63 通过，全部 mock，不花钱不耗配额）。把 `docs/APIFY_XHS.md` 重命名/重写为 `docs/EXTERNAL_RESOURCES.md`（两个渠道一起写）。确认前端目前没有 onboarding 页面可以接这两个渠道。Apify token 和 YouTube key 都只存在本地 `backend/.env`，未提交。|
+| 2026-11-21 | 补上 Onboarding 前端页面。用户转发了一份本地孤立文件 `ai-study-agent.html`（从未进过 git），是一份和 Onboarding 流程几乎一样但完全写死假数据的聊天式 UI 原型。沿用其界面外壳（聊天记录 + 右侧工作台抽屉），把假逻辑换成真实调用，新增 `frontend/onboarding.html` + `GET /onboarding` 路由 + 侧边栏入口链接；去掉了原型里没有对应后端数据的"日程"/"进度"标签页，只留"资料"（可勾选的推荐资源）和"计划"。原型存档到 `docs/design-reference/ai-study-agent.html`，根目录重复文件已删除。用 `LLM_PROVIDER=mock EXTERNAL_RETRIEVAL_PROVIDER=mock` 在本机起了开发服务器，手动点击验证了完整流程（追问→勾选资源→生成计划），确认可用后停止了服务。|
 
 ## 8. 新对话开场提示词（可以直接复制）
 

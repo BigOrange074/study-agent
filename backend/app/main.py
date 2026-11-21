@@ -34,3 +34,8 @@ def index():
 @app.get('/learning', include_in_schema=False)
 def learning_page():
     return FileResponse(FRONTEND_DIR / 'learning.html')
+
+
+@app.get('/onboarding', include_in_schema=False)
+def onboarding_page():
+    return FileResponse(FRONTEND_DIR / 'onboarding.html')

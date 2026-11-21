@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 学习助手 · 规划流程</title>
+<style>
+:root {
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --line: #e7eaf2;
+  --ink: #1d2433;
+  --ink-2: #4a5468;
+  --muted: #858da1;
+  --faint: #a8afc0;
+  --accent: #477df5;
+  --accent-soft: #eaf0ff;
+  --ok: #2f9c6d;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+button, textarea { font-family: inherit; }
+button { cursor: pointer; }
+
+.app {
+  display: flex;
+  height: 100vh;
+  max-width: 1440px;
+  margin: 0 auto;
+  background: var(--surface);
+  box-shadow: 0 0 40px #e6e9f3;
+}
+
+/* ---------------- 左侧 ---------------- */
+.sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fafbfe;
+  border-right: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 9px; padding: 16px 14px 12px; }
+.logo {
+  width: 26px; height: 26px; border-radius: 8px;
+  background: var(--accent); color: #fff;
+  display: grid; place-items: center; font-size: 14px;
+}
+.brand-name { font-size: 13px; font-weight: 600; }
+.brand-ver { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-left: auto; }
+.new-chat {
+  margin: 0 10px 6px; padding: 8px 10px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12.5px; color: var(--ink-2);
+  background: #fff; border: 1px solid var(--line); border-radius: 8px;
+  transition: border-color .12s, color .12s;
+}
+.new-chat:hover { border-color: #c6d4f8; color: var(--accent); }
+.new-chat .kbd {
+  margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px;
+}
+.threads { flex: 1; overflow-y: auto; padding: 4px 8px 10px; }
+.group-label { font-size: 10.5px; color: var(--muted); padding: 12px 8px 5px; }
+.thread {
+  width: 100%; text-align: left; display: flex; flex-direction: column; gap: 3px;
+  padding: 7px 9px; border: 0; border-radius: 7px; background: transparent; color: inherit;
+  transition: background .12s;
+}
+.thread:hover { background: #f1f4fb; }
+.thread.active { background: #fff; box-shadow: inset 2px 0 0 var(--accent), 0 1px 2px rgba(30,40,70,.05); }
+.thread-title { font-size: 12.5px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-meta { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.thread.active .thread-title { font-weight: 600; }
+
+.side-foot { border-top: 1px solid var(--line); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+.focus-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.focus-row b { font-family: var(--mono); font-size: 11px; color: var(--ink-2); font-weight: 500; }
+.focus-bar { height: 3px; border-radius: 2px; background: #eceff7; overflow: hidden; }
+.focus-bar span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.user-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--ink-2); }
+.user-dot {
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent);
+  display: grid; place-items: center; font-size: 10px; font-weight: 600;
+}
+
+/* ---------------- 中间 ---------------- */
+.chat-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pane-head {
+  height: 54px; flex-shrink: 0; display: flex; align-items: center; gap: 10px;
+  padding: 0 20px; border-bottom: 1px solid var(--line);
+}
+.pane-title { font-size: 13.5px; font-weight: 600; }
+.pane-sub { font-size: 11.5px; color: var(--muted); padding-left: 10px; border-left: 1px solid var(--line); }
+.chip {
+  margin-left: auto; font-size: 11px; color: var(--accent);
+  background: var(--accent-soft); border-radius: 20px; padding: 3px 10px;
+  transition: background .15s, color .15s;
+}
+.chip.running { color: #8a6412; background: #fdf3dd; }
+.detail-toggle {
+  display: none; border: 1px solid var(--line); background: #fff; color: var(--ink-2);
+  font-size: 11.5px; border-radius: 7px; padding: 5px 9px;
+}
+.detail-toggle.ready { border-color: #c6d4f8; background: var(--accent-soft); color: var(--accent); }
+
+.chat { flex: 1; overflow-y: auto; padding: 26px 26px 8px; scroll-behavior: smooth; }
+.msg { display: flex; gap: 10px; max-width: 680px; margin-bottom: 20px; align-items: flex-start; animation: rise .18s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.msg.me { flex-direction: row-reverse; }
+.who {
+  width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%;
+  display: grid; place-items: center; font-size: 11px;
+  background: var(--accent-soft); color: var(--accent);
+}
+.me .who { background: var(--accent); color: #fff; }
+.body { max-width: 100%; min-width: 0; }
+.name { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.me .name { text-align: right; }
+.bubble {
+  font-size: 13.5px; line-height: 1.75; white-space: pre-wrap;
+  background: #f5f7fc; border-radius: 10px; padding: 10px 13px;
+}
+.me .bubble { background: var(--accent); color: #fff; }
+
+.typing { display: flex; gap: 4px; align-items: center; padding: 15px 16px; }
+.typing i {
+  width: 5px; height: 5px; border-radius: 50%; background: #b7c0d6;
+  animation: blink 1s infinite ease-in-out;
+}
+.typing i:nth-child(2) { animation-delay: .15s; }
+.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .3 } 40% { opacity: 1 } }
+
+.welcome { max-width: 470px; margin: 11vh auto 0; text-align: center; }
+.welcome .mark { font-size: 40px; }
+.welcome h2 { font-size: 18px; font-weight: 600; margin: 14px 0 8px; }
+.welcome p { font-size: 12.5px; color: var(--muted); margin: 0; line-height: 1.8; }
+.suggests { margin-top: 22px; display: flex; flex-direction: column; gap: 7px; text-align: left; }
+.suggest {
+  border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 9px 12px;
+  font-size: 12.5px; color: var(--ink-2); display: flex; gap: 8px; justify-content: space-between;
+  transition: border-color .12s, color .12s;
+}
+.suggest:hover { border-color: #c6d4f8; color: var(--accent); }
+.suggest span { color: var(--faint); font-family: var(--mono); font-size: 11px; }
+
+/* Agent 流程卡片 */
+.sg {
+  border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  padding: 12px 14px 11px; max-width: 520px;
+}
+.sg-head { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #5b647c; }
+.sg-head .pulse {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+  animation: pulse 1.4s infinite;
+}
+.sg-head .pulse.done { background: var(--ok); animation: none; }
+@keyframes pulse { 0%, 100% { opacity: .35; transform: scale(.85) } 50% { opacity: 1; transform: scale(1) } }
+.sg-state { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+.sg-steps { margin-top: 10px; display: flex; flex-direction: column; gap: 9px; }
+.sg-step { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; }
+.ico {
+  width: 13px; height: 13px; flex-shrink: 0; margin-top: 2px;
+  border-radius: 50%; border: 1.5px solid #d5dbe9;
+  display: grid; place-items: center; font-size: 8px; color: #fff;
+}
+.sg-step.wait { color: var(--faint); }
+.sg-step.run .ico { border-color: var(--accent); border-top-color: transparent; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg) } }
+.sg-step.ok .ico { background: var(--ok); border-color: var(--ok); }
+.sg-step.ok .ico::after { content: "✓"; }
+.sg-step .n { line-height: 1.5; }
+.sg-step .d { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.sg-q {
+  display: flex; justify-content: space-between; gap: 10px;
+  font-size: 11.5px; color: var(--muted); padding: 3px 0 3px 22px;
+}
+.sg-q .r { font-family: var(--mono); font-size: 10.5px; color: var(--faint); white-space: nowrap; }
+.sg-q.new { animation: rise .2s ease-out; }
+
+.input-area { flex-shrink: 0; padding: 12px 26px 14px; border-top: 1px solid var(--line); }
+.input-box {
+  display: flex; align-items: flex-end; gap: 8px;
+  padding: 7px 7px 7px 12px; border: 1px solid var(--line); border-radius: 11px;
+  transition: border-color .12s, box-shadow .12s;
+}
+.input-box:focus-within { border-color: #c6d4f8; box-shadow: 0 0 0 3px #f2f5fe; }
+textarea {
+  flex: 1; border: 0; outline: 0; resize: none; min-height: 30px; max-height: 130px;
+  font-size: 13.5px; line-height: 1.6; padding: 5px 0; background: transparent; color: var(--ink);
+}
+textarea::placeholder { color: var(--faint); }
+.send {
+  width: 30px; height: 30px; border: 0; border-radius: 8px;
+  background: var(--accent); color: #fff; font-size: 14px;
+  display: grid; place-items: center; transition: background .12s;
+}
+.send:hover { background: #3268df; }
+.send:disabled { background: #c8d3ec; cursor: default; }
+.hint {
+  display: flex; justify-content: space-between; font-size: 10.5px; color: var(--faint);
+  padding: 8px 2px 0; font-family: var(--mono);
+}
+
+/* ---------------- 右侧 ---------------- */
+.detail {
+  width: 360px; flex-shrink: 0; display: flex; flex-direction: column;
+  background: #fafbfe; border-left: 1px solid var(--line);
+}
+.detail-head {
+  height: 54px; flex-shrink: 0; display: flex; align-items: center;
+  padding: 0 16px; border-bottom: 1px solid var(--line); gap: 8px;
+}
+.detail-title { font-size: 12.5px; font-weight: 600; }
+.detail-date { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.tabs { display: flex; padding: 0 12px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.tab {
+  padding: 9px 8px; font-size: 11.5px; color: var(--muted);
+  border: 0; background: none; border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.tab.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.tab .badge {
+  font-family: var(--mono); font-size: 9.5px; color: var(--accent);
+  background: var(--accent-soft); border-radius: 3px; padding: 0 3px; margin-left: 3px;
+}
+.detail-body { flex: 1; overflow-y: auto; padding: 14px 16px 30px; }
+
+.empty {
+  margin-top: 40px; text-align: center; padding: 26px 18px;
+  border: 1px dashed #d9dfec; border-radius: 10px; color: var(--muted);
+  font-size: 12px; line-height: 1.9; background: #fbfcff;
+}
+.empty b { display: block; color: var(--ink-2); font-size: 12.5px; margin-bottom: 6px; }
+
+.days { display: flex; gap: 5px; margin-bottom: 14px; }
+.day {
+  flex: 1; min-width: 0; border: 1px solid var(--line); background: #fff; border-radius: 7px;
+  padding: 5px 0; text-align: center; font-size: 10px; color: var(--muted); line-height: 1.3;
+}
+.day b { display: block; font-family: var(--mono); font-size: 11px; color: var(--ink-2); font-weight: 500; }
+.day.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.day.active b { color: var(--accent); }
+
+.task {
+  background: #fff; border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; display: flex; gap: 8px; align-items: flex-start;
+  transition: border-color .12s, background .12s;
+}
+.task + .task { margin-top: 7px; }
+.task:hover { border-color: #c6d4f8; }
+.task .tick {
+  width: 12px; height: 12px; flex-shrink: 0; margin-top: 3px;
+  border-radius: 3px; border: 1.5px solid #c3cbe0;
+  display: grid; place-items: center; font-size: 8px; color: transparent;
+}
+.task.done .tick { background: var(--ok); border-color: var(--ok); color: #fff; }
+.task .tt { flex: 1; }
+.task .tn { font-size: 12.5px; line-height: 1.5; }
+.task.done .tn { color: #9aa2b5; text-decoration: line-through; }
+.task .tm { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+.day-sum {
+  display: flex; justify-content: space-between; font-family: var(--mono);
+  font-size: 10.5px; color: var(--muted); padding: 10px 2px 0;
+}
+.day-sum b { color: var(--ink-2); font-weight: 500; }
+
+.phase { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 11px; }
+.phase + .phase { margin-top: 8px; }
+.phase-top { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+.phase-top b { font-family: var(--mono); font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.phase span.span { font-size: 10.5px; color: var(--muted); }
+.phantom {
+  display: inline-block; font-family: var(--mono); font-size: 10px; color: var(--faint);
+  border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-top: 6px;
+}
+.pts { font-size: 11.5px; color: var(--ink-2); line-height: 1.7; margin-top: 6px; }
+
+.res { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+.res + .res { margin-top: 7px; }
+.res a { color: var(--ink); text-decoration: none; font-size: 12.5px; line-height: 1.5; display: block; }
+.res a:hover { color: var(--accent); }
+.res .src { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 4px; font-family: var(--mono); }
+.res .src em { font-style: normal; color: var(--accent); }
+
+.overall { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.overall b { font-family: var(--mono); font-size: 22px; font-weight: 500; letter-spacing: -.02em; }
+.overall span { font-size: 11px; color: var(--muted); }
+.track { height: 5px; border-radius: 3px; background: #eaedf6; overflow: hidden; }
+.fill { height: 100%; border-radius: 3px; background: var(--accent); transition: width .4s ease; }
+
+.sec + .sec { margin-top: 22px; }
+.sec-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.sec-head h4 { margin: 0; font-size: 11.5px; font-weight: 600; color: #5b647c; }
+.sec-head .count { font-family: var(--mono); font-size: 10.5px; color: var(--faint); margin-left: auto; }
+
+.chart { display: flex; align-items: flex-end; gap: 7px; height: 84px; padding-top: 4px; }
+.col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+.bar { width: 100%; border-radius: 3px 3px 0 0; background: #c9d8fb; min-height: 2px; transition: height .4s ease; }
+.col.now .bar { background: var(--accent); }
+.col.zero .bar { background: #eef1f8; }
+.chart-label { display: flex; gap: 7px; border-top: 1px solid var(--line); padding-top: 5px; margin-top: 2px; }
+.chart-label span { flex: 1; text-align: center; font-family: var(--mono); font-size: 9.5px; color: var(--muted); }
+.chart-label span.now { color: var(--accent); }
+
+.backdrop {
+  display: none; position: fixed; inset: 0; background: rgba(24,32,50,.28); z-index: 40;
+}
+.backdrop.show { display: block; }
+
+@media (max-width: 1180px) {
+  .detail {
+    display: flex; position: fixed; top: 0; right: 0; height: 100vh; width: 344px;
+    z-index: 50; background: #fafbfe; box-shadow: -12px 0 40px rgba(30,40,70,.12);
+    transform: translateX(102%); transition: transform .22s ease;
+  }
+  .detail.open { transform: none; }
+  .detail-toggle { display: inline-block; }
+}
+@media (max-width: 820px) {
+  .sidebar { display: none; }
+  .chat { padding: 18px 16px 6px; }
+  .input-area { padding: 10px 16px 12px; }
+  .pane-sub { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">✦</div>
+      <div class="brand-name">AI 学习助手</div>
+      <div class="brand-ver">v0.3</div>
+    </div>
+    <button class="new-chat" id="newChat">＋ 新建对话 <span class="kbd">⌘N</span></button>
+    <nav class="threads" id="threads"></nav>
+    <div class="side-foot">
+      <div class="focus-row"><span>本周专注</span><b>0h 00m</b></div>
+      <div class="focus-bar"><span style="width:0%"></span></div>
+      <div class="user-row"><div class="user-dot">刘</div><div>刘同学 · 目标 40 小时</div></div>
+    </div>
+  </aside>
+
+  <section class="chat-pane">
+    <header class="pane-head">
+      <div class="pane-title" id="paneTitle">新的学习对话</div>
+      <div class="pane-sub" id="paneSub">尚未开始</div>
+      <button class="detail-toggle" id="dToggle">计划</button>
+      <div class="chip" id="modeChip">学习模式</div>
+    </header>
+    <main class="chat" id="chat"></main>
+    <div class="input-area">
+      <div class="input-box">
+        <textarea id="input" rows="1" placeholder="告诉我你想学什么，比如「我要学 Rust」"></textarea>
+        <button class="send" id="send" title="发送">↑</button>
+      </div>
+      <div class="hint"><span>Enter 发送 <em>/</em> Shift+Enter 换行</span><span>演示数据</span></div>
+    </div>
+  </section>
+
+  <aside class="detail" id="detail">
+    <div class="detail-head">
+      <div class="detail-title">学习工作台</div>
+      <div class="detail-date">11 月 20 日</div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-tab="schedule">日程</button>
+      <button class="tab" data-tab="path">路线</button>
+      <button class="tab" data-tab="res">资料</button>
+      <button class="tab" data-tab="prog">进度</button>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </aside>
+
+</div>
+<div class="backdrop" id="backdrop"></div>
+
+<script>
+/* ================= 状态 ================= */
+const app = {
+  threads: [
+    { id: "t0", title: "新的学习对话", group: "今天", time: "刚刚", messages: [], plan: null }
+  ],
+  currentId: "t0",
+  tab: "schedule",
+  day: 0
+};
+
+const chatEl = document.getElementById("chat");
+const threadsEl = document.getElementById("threads");
+const inputEl = document.getElementById("input");
+const sendEl = document.getElementById("send");
+const detailEl = document.getElementById("detail");
+const detailBody = document.getElementById("detailBody");
+const chip = document.getElementById("modeChip");
+
+const cur = () => app.threads.find(t => t.id === app.currentId);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ================= 内容模板 ================= */
+const TOPICS = {
+  rust: {
+    key: "rust",
+    label: "Rust",
+    phases: [
+      { name: "所有权与类型基础", span: "第 1–3 天", points: ["变量与可变性、借用规则", "所有权转移与生命周期入门", "写 10 个小函数跑通编译"] },
+      { name: "核心机制与并发", span: "第 4–12 天", points: ["trait 与泛型", "错误处理：Result / ?", "线程与 Arc<Mutex>"] },
+      { name: "项目实战与复盘", span: "第 13–21 天", points: ["用 clap 写一个 CLI 工具", "补 20 道 rustlings 错题", "整理一页所有权笔记"] }
+    ],
+    queries: ["Rust 学习路线 2026", "Rust 所有权 借用规则 讲解", "rustlings 练习 顺序", "Rust 项目实战 入门 CLI"],
+    resources: [
+      { title: "《The Rust Programming Language》官方书（中文版）", source: "kaisery.github.io", kind: "文档", url: "https://kaisery.github.io/trpl-zh-cn/" },
+      { title: "Rust 官方 Learn 页面 · 学习资源汇总", source: "rust-lang.org", kind: "文档", url: "https://www.rust-lang.org/learn" },
+      { title: "Rust 圣经（Rust Course）中文教程", source: "course.rs", kind: "教程", url: "https://course.rs/" },
+      { title: "rustlings · 小练习集合", source: "github.com", kind: "练习", url: "https://github.com/rust-lang/rustlings" }
+    ]
+  },
+  python: {
+    key: "python",
+    label: "Python 数据分析",
+    phases: [
+      { name: "语法与数据结构", span: "第 1–3 天", points: ["列表 / 字典 / 推导式", "函数与模块化", "用 venv 建独立环境"] },
+      { name: "pandas 与清洗", span: "第 4–12 天", points: ["Series / DataFrame 索引", "缺失值与类型转换", "groupby 聚合练习"] },
+      { name: "可视化与实战", span: "第 13–21 天", points: ["matplotlib 基本图", "做完一个 Kaggle 入门赛", "写一份分析报告"] }
+    ],
+    queries: ["Python 数据分析 学习路线", "pandas 入门 教程 中文", "Kaggle 入门 数据集 推荐", "matplotlib 常用图 示例"],
+    resources: [
+      { title: "Python 官方教程（中文）", source: "docs.python.org", kind: "文档", url: "https://docs.python.org/zh-cn/3/tutorial/" },
+      { title: "pandas 官方 User Guide", source: "pandas.pydata.org", kind: "文档", url: "https://pandas.pydata.org/docs/user_guide/" },
+      { title: "Kaggle Learn · 数据分析微课程", source: "kaggle.com", kind: "课程", url: "https://www.kaggle.com/learn" },
+      { title: "Real Python · pandas 实战文章", source: "realpython.com", kind: "教程", url: "https://realpython.com/" }
+    ]
+  },
+  web: {
+    key: "web",
+    label: "前端开发",
+    phases: [
+      { name: "HTML / CSS 基础", span: "第 1–3 天", points: ["语义化标签与盒模型", "Flex 与 Grid 布局", "手写一个响应式卡片页"] },
+      { name: "JavaScript 与框架", span: "第 4–12 天", points: ["闭包、事件循环、Promise", "React 组件与状态", "调通一个列表 + 表单"] },
+      { name: "工程化与项目", span: "第 13–21 天", points: ["TypeScript 类型基础", "Vite 构建与部署", "上线一个作品页"] }
+    ],
+    queries: ["前端 学习路线 2026", "MDN Web 开发入门", "React 官方教程 中文", "TypeScript 入门 类型"],
+    resources: [
+      { title: "MDN · 学习 Web 开发", source: "developer.mozilla.org", kind: "文档", url: "https://developer.mozilla.org/zh-CN/docs/Learn" },
+      { title: "React 官方文档 · Learn", source: "react.dev", kind: "文档", url: "https://react.dev/learn" },
+      { title: "TypeScript Handbook", source: "typescriptlang.org", kind: "文档", url: "https://www.typescriptlang.org/docs/" },
+      { title: "web.dev · 性能与最佳实践", source: "web.dev", kind: "教程", url: "https://web.dev/" }
+    ]
+  }
+};
+
+const TOPIC_RULES = [
+  { re: /rust/i, key: "rust" },
+  { re: /python|数据分析|pandas/i, key: "python" },
+  { re: /前端|react|javascript|网页/i, key: "web" }
+];
+
+function detectTopic(text) {
+  const hit = TOPIC_RULES.find(r => r.re.test(text));
+  if (hit) return TOPICS[hit.key];
+  const clean = text.replace(/^(我)?(要|想|打算|准备)?(学|学习|入门|上手)/, "").replace(/[，。！？\s]/g, "").slice(0, 12) || "这门课";
+  return {
+    key: "generic",
+    label: clean,
+    phases: [
+      { name: "基础地图", span: "第 1–3 天", points: ["搞清术语与全貌", "跑通第一个最小示例", "整理一页概念清单"] },
+      { name: "核心机制", span: "第 4–12 天", points: ["拆成 3–5 个关键概念", "每个概念配 2 道练习", "记录卡点"] },
+      { name: "实战与复盘", span: "第 13–21 天", points: ["做一个端到端小项目", "回看错题与笔记", "用一次自测验收"] }
+    ],
+    queries: [`${clean} 学习路线`, `${clean} 官方文档 入门`, `${clean} 常见错误 新手`, `${clean} 项目实战 案例`],
+    resources: [
+      { title: `${clean} · 官方文档`, source: "官方站点", kind: "文档", url: null },
+      { title: `${clean} 入门教程与示例`, source: "教程站点", kind: "教程", url: null },
+      { title: `${clean} 社区问答高频问题`, source: "社区", kind: "问答", url: null },
+      { title: `${clean} 项目实战案例集`, source: "开源仓库", kind: "案例", url: null }
+    ]
+  };
+}
+
+const DAY_TEMPLATE = [
+  [["09:00", "读第一段官方文档，整理术语表", 40], ["20:00", "跑通最小示例，写下报错", 30]],
+  [["09:30", "过一遍核心概念清单", 40], ["20:30", "做 3 道基础练习", 35]],
+  [["09:00", "精读第一个难点，画一张结构图", 50], ["20:00", "重做昨天的错题", 25]],
+  [["09:30", "继续攻第二个难点", 45], ["20:30", "写 5 行总结笔记", 15]],
+  [["09:00", "把概念串起来讲一遍（录音自查）", 40], ["20:00", "做一个中等难度的练习", 35]],
+  [["10:00", "启动小项目，先跑通骨架", 60], ["20:00", "补项目里的两个 TODO", 40]],
+  [["10:00", "整理本周笔记与错题", 40], ["20:00", "自测：10 道判断 + 复盘", 30]]
+];
+
+const DAY_LABELS = ["今天", "周六", "周日", "周一", "周二", "周三", "周四"];
+const DAY_DATES = ["11/20", "11/21", "11/22", "11/23", "11/24", "11/25", "11/26"];
+
+function buildPlan(topic) {
+  const days = DAY_TEMPLATE.map((tasks, i) => ({
+    label: DAY_LABELS[i],
+    date: DAY_DATES[i],
+    tasks: tasks.map(t => ({ time: t[0], name: t[1], min: t[2], done: false }))
+  }));
+  return {
+    topic: topic.label,
+    phases: topic.phases.map(p => ({ ...p, days: [] })),
+    days,
+    resources: topic.resources,
+    queries: topic.queries,
+    createdAt: Date.now()
+  };
+}
+
+/* 阶段与天数的映射：1-3、4-12、13-21 天 → 本周第 0-1、2-4、5-6 天 */
+function phaseDayRange(i) {
+  if (i === 0) return [0, 1];
+  if (i === 1) return [2, 4];
+  return [5, 6];
+}
+
+/* ================= 消息渲染 ================= */
+function addMsg(text, role, animate = true) {
+  const wrap = document.createElement("div");
+  wrap.className = "msg " + (role === "me" ? "me" : "ai");
+  if (!animate) wrap.style.animation = "none";
+  const who = document.createElement("div");
+  who.className = "who";
+  who.textContent = role === "me" ? "我" : "✦";
+  const body = document.createElement("div");
+  body.className = "body";
+  const name = document.createElement("div");
+  name.className = "name";
+  name.textContent = role === "me" ? "你" : "AI 学习助手";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = text;
+  body.append(name, bubble);
+  wrap.append(who, body);
+  chatEl.appendChild(wrap);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return wrap;
+}
+
+function renderChat() {
+  const t = cur();
+  chatEl.innerHTML = "";
+  document.getElementById("paneTitle").textContent = t.title;
+  document.getElementById("paneSub").textContent = t.messages.length ? t.messages.length + " 条消息" : "尚未开始";
+
+  if (!t.messages.length) {
+    const w = document.createElement("div");
+    w.className = "welcome";
+    w.id = "welcome";
+    w.innerHTML = `
+      <div class="mark">✦</div>
+      <h2>想学点什么？</h2>
+      <p>说一个目标，我会先联网找资料，再拆阶段、排日程，<br>结果会同步到右边的学习工作台。</p>
+      <div class="suggests">
+        <button class="suggest" data-q="我要学 Rust">我要学 Rust<span>规划</span></button>
+        <button class="suggest" data-q="我想学 Python 数据分析，三周够吗？">我想学 Python 数据分析，三周够吗？<span>规划</span></button>
+        <button class="suggest" data-q="我要学前端，零基础">我要学前端，零基础<span>规划</span></button>
+      </div>`;
+    chatEl.appendChild(w);
+    w.querySelectorAll(".suggest").forEach(b => {
+      b.addEventListener("click", () => { inputEl.value = b.dataset.q; handleSend(); });
+    });
+  } else {
+    t.messages.forEach(m => addMsg(m.text, m.role, false));
+  }
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function renderThreads() {
+  threadsEl.innerHTML = "";
+  const groups = ["今天", "昨天", "更早"];
+  groups.forEach(g => {
+    const items = app.threads.filter(t => t.group === g);
+    if (!items.length) return;
+    const label = document.createElement("div");
+    label.className = "group-label";
+    label.textContent = g;
+    threadsEl.appendChild(label);
+    items.forEach(t => {
+      const btn = document.createElement("button");
+      btn.className = "thread" + (t.id === app.currentId ? " active" : "");
+      const a = document.createElement("div");
+      a.className = "thread-title";
+      a.textContent = t.title;
+      const b = document.createElement("div");
+      b.className = "thread-meta";
+      b.textContent = (t.plan ? "已排计划 · " : "") + (t.time || "");
+      btn.append(a, b);
+      btn.addEventListener("click", () => {
+        app.currentId = t.id;
+        app.day = 0;
+        app.tab = "schedule";
+        renderThreads(); renderChat(); renderDetail(true);
+      });
+      threadsEl.appendChild(btn);
+    });
+  });
+}
+
+/* ================= 主流程 ================= */
+function detectIntent(text) {
+  if (/我要学|想学|学习|入门|上手|计划|安排|排|复习|考/.test(text)) return "plan";
+  if (/测试|测验|出题|考考我/.test(text)) return "quiz";
+  return "ask";
+}
+
+function makeStep(label, detail) {
+  const row = document.createElement("div");
+  row.className = "sg-step";
+  const ico = document.createElement("div");
+  ico.className = "ico";
+  const txt = document.createElement("div");
+  const n = document.createElement("div");
+  n.className = "n";
+  n.textContent = label;
+  const d = document.createElement("div");
+  d.className = "d";
+  d.textContent = detail || "";
+  txt.append(n, d);
+  row.append(ico, txt);
+  return row;
+}
+
+async function runPlanFlow(text) {
+  const topic = detectTopic(text);
+  const plan = buildPlan(topic);
+  const t = cur();
+
+  const card = document.createElement("div");
+  card.className = "sg";
+  card.innerHTML = `
+    <div class="sg-head">
+      <span class="pulse"></span>
+      <span class="sg-name">规划流程</span>
+      <span class="sg-state">0 / 4</span>
+    </div>
+    <div class="sg-steps"></div>`;
+  const stepsBox = card.querySelector(".sg-steps");
+  const stateEl = card.querySelector(".sg-state");
+  const pulse = card.querySelector(".pulse");
+
+  const holder = document.createElement("div");
+  holder.className = "msg ai";
+  const who = document.createElement("div");
+  who.className = "who";
+  who.textContent = "✦";
+  const body = document.createElement("div");
+  body.className = "body";
+  const nm = document.createElement("div");
+  nm.className = "name";
+  nm.textContent = "AI 学习助手";
+  body.append(nm, card);
+  holder.append(who, body);
+  chatEl.appendChild(holder);
+  chatEl.scrollTop = chatEl.scrollHeight;
+
+  let done = 0;
+  const bump = () => { stateEl.textContent = done + " / 4"; };
+
+  const setRun = row => row.className = "sg-step run";
+  const setOk = (row, detail) => {
+    row.className = "sg-step ok";
+    if (detail) row.querySelector(".d").textContent = detail;
+    done++; bump();
+  };
+
+  // ① 主控 Agent 判断意图
+  const s1 = makeStep("主控 Agent · 判断意图", "正在识别你想做什么");
+  stepsBox.appendChild(s1);
+  setRun(s1);
+  await sleep(650);
+  setOk(s1, "意图：制定学习计划");
+
+  // ② 学习规划 Agent 拆阶段
+  const s2 = makeStep("学习规划 Agent · 拆分知识路径", "正在按周期规划阶段");
+  stepsBox.appendChild(s2);
+  setRun(s2);
+  await sleep(750);
+  setOk(s2, `3 个阶段 · 21 天 · 目标「${topic.label}」`);
+
+  // ③ 联网搜索
+  const s3 = makeStep("联网搜索资料", `准备 ${topic.queries.length} 次查询`);
+  stepsBox.appendChild(s3);
+  setRun(s3);
+  await sleep(300);
+  let found = 0;
+  for (let i = 0; i < topic.queries.length; i++) {
+    const q = document.createElement("div");
+    q.className = "sg-q new";
+    q.innerHTML = `<span>“${topic.queries[i]}”</span><span class="r">搜索中</span>`;
+    stepsBox.appendChild(q);
+    chatEl.scrollTop = chatEl.scrollHeight;
+    await sleep(420);
+    const n = 2 + ((i * 3) % 4);
+    found += n;
+    q.querySelector(".r").textContent = n + " 条结果";
+    q.classList.remove("new");
+  }
+  setOk(s3, `${topic.queries.length} 次查询 · 收藏 ${plan.resources.length} 份资料`);
+
+  // ④ 生成计划
+  const s4 = makeStep("生成日程与计划", "正在排进本周");
+  stepsBox.appendChild(s4);
+  setRun(s4);
+  await sleep(700);
+  const totalTasks = plan.days.reduce((n, d) => n + d.tasks.length, 0);
+  setOk(s4, `本周 7 天 · ${totalTasks} 个任务`);
+
+  pulse.classList.add("done");
+  card.querySelector(".sg-name").textContent = "规划完成";
+  stateEl.textContent = "4 / 4";
+  chip.textContent = "计划已生成";
+  chip.classList.remove("running");
+
+  // 汇总消息
+  await sleep(250);
+  const outline = plan.phases.map((p, i) =>
+    `${i + 1}. ${p.name}（${p.span}）—— ${p.points[0]}`
+  ).join("\n");
+  const summary =
+    `「${plan.topic}」的三周路线排好了：\n\n${outline}\n\n` +
+    `本周先从今天的两件事开始，日程已经放到右边。搜到的 ${plan.resources.length} 份资料也一并存进去了，` +
+    `先读第一个，有卡住的地方直接问我。`;
+  t.messages.push({ role: "ai", text: summary });
+  addMsg(summary, "ai");
+
+  t.plan = plan;
+  t.title = `我要学 ${plan.topic}`;
+  t.time = "刚刚";
+  renderThreads();
+  renderDetail(false);
+  document.getElementById("paneTitle").textContent = t.title;
+  document.getElementById("paneSub").textContent = t.messages.length + " 条消息";
+
+  if (window.innerWidth > 820 && window.innerWidth <= 1180) {
+    openDrawer();
+  } else if (window.innerWidth <= 820) {
+    const tg = document.getElementById("dToggle");
+    tg.textContent = "计划 ✓";
+    tg.classList.add("ready");
+  }
+}
+
+function askReply(text) {
+  if (/测试|测验|出题/.test(text)) {
+    return "先来三道判断题：\n\n1. 学习一个新领域时，先看目录比先看第一章更省时间。\n2. 每天 1 小时连续 7 天，效果一定不如周末一次 7 小时。\n3. 记笔记时抄原文比用自己的话概括更容易记住。\n\n答完我逐条讲。";
+  }
+  return "这个问题可以拆成三步：先说清你现在的理解，再找出卡住的那一步，最后用一个具体例子验证。\n\n如果你是想系统地学，直接说「我要学 XXX」，我会先搜资料再帮你排计划。";
+}
+
+let busy = false;
+
+async function handleSend() {
+  const text = inputEl.value.trim();
+  if (!text || busy) return;
+  const t = cur();
+  busy = true;
+  sendEl.disabled = true;
+
+  inputEl.value = "";
+  inputEl.style.height = "auto";
+  document.getElementById("welcome")?.remove();
+  t.messages.push({ role: "me", text });
+  addMsg(text, "me");
+  document.getElementById("paneSub").textContent = t.messages.length + " 条消息";
+
+  const intent = detectIntent(text);
+
+  if (intent === "plan") {
+    chip.textContent = "规划中";
+    chip.classList.add("running");
+    await runPlanFlow(text);
+  } else {
+    const card = addMsg("", "ai");
+    const bubble = card.querySelector(".bubble");
+    bubble.className = "bubble typing";
+    bubble.innerHTML = "<i></i><i></i><i></i>";
+    await sleep(700);
+    const reply = askReply(text);
+    t.messages.push({ role: "ai", text: reply });
+    bubble.className = "bubble";
+    bubble.textContent = reply;
+    document.getElementById("paneSub").textContent = t.messages.length + " 条消息";
+  }
+
+  busy = false;
+  sendEl.disabled = false;
+  renderThreads();
+}
+
+/* ================= 右侧工作台 ================= */
+function emptyDetail() {
+  return `<div class="empty"><b>还没有计划</b>在左边说出你想学什么，<br>我会先联网找资料，再把阶段和日程排出来。</div>`;
+}
+
+function renderSchedule(plan) {
+  const day = plan.days[app.day];
+  const doneCount = day.tasks.filter(x => x.done).length;
+  const mins = day.tasks.reduce((n, x) => n + x.min, 0);
+  const chips = plan.days.map((d, i) =>
+    `<button class="day ${i === app.day ? "active" : ""}" data-day="${i}">${d.label}<b>${d.date}</b></button>`
+  ).join("");
+  const tasks = day.tasks.map((x, i) =>
+    `<div class="task ${x.done ? "done" : ""}" data-task="${i}">
+       <div class="tick">✓</div>
+       <div class="tt"><div class="tn">${x.name}</div><div class="tm">${x.time} · ${x.min} 分钟</div></div>
+     </div>`
+  ).join("");
+
+  return `<div class="days">${chips}</div>${tasks}
+    <div class="day-sum"><span>已完成 ${doneCount} / ${day.tasks.length}</span><b>${mins} 分钟</b></div>`;
+}
+
+function renderPath(plan) {
+  return plan.phases.map((p, i) => {
+    const [a, b] = phaseDayRange(i);
+    let total = 0, done = 0;
+    for (let d = a; d <= b; d++) {
+      plan.days[d].tasks.forEach(x => { total++; if (x.done) done++; });
+    }
+    const pct = total ? Math.round(done / total * 100) : 0;
+    return `<div class="phase">
+      <div class="phase-top"><span>${i + 1}. ${p.name}</span><b>${pct}%</b></div>
+      <span class="span">${p.span}</span>
+      <div class="track" style="margin-top:7px"><div class="fill" style="width:${pct}%"></div></div>
+      <div class="pts">${p.points.map(x => "· " + x).join("<br>")}</div>
+    </div>`;
+  }).join("") + `<div style="margin-top:10px"><span class="phantom">共 21 天 · 本周只展示前 7 天</span></div>`;
+}
+
+function renderRes(plan) {
+  return plan.resources.map(r => {
+    const title = r.url
+      ? `<a href="${r.url}" target="_blank" rel="noopener">${r.title}</a>`
+      : `<a href="#" onclick="return false">${r.title}</a>`;
+    return `<div class="res">${title}
+      <div class="src"><span>${r.source}</span><em>${r.kind}</em></div>
+    </div>`;
+  }).join("") +
+  `<div style="margin-top:10px"><span class="phantom">${plan.queries.length} 次搜索 · ${plan.resources.length} 份资料</span></div>`;
+}
+
+function renderProg(plan) {
+  let total = 0, done = 0;
+  plan.days.forEach(d => d.tasks.forEach(x => { total++; if (x.done) done++; }));
+  const pct = total ? Math.round(done / total * 100) : 0;
+
+  // 本周每天已完成分钟数
+  const bars = plan.days.map((d, i) => {
+    const mins = d.tasks.filter(x => x.done).reduce((n, x) => n + x.min, 0);
+    return { label: d.label.replace("今天", "今"), mins, now: i === 0 };
+  });
+  const max = Math.max(...bars.map(b => b.mins), 60);
+  const chart = bars.map(b =>
+    `<div class="col ${b.now ? "now" : ""} ${b.mins === 0 ? "zero" : ""}">
+       <div class="bar" style="height:${Math.max(3, b.mins / max * 100)}%" title="${b.mins} 分钟"></div>
+     </div>`
+  ).join("");
+  const labels = bars.map(b => `<span class="${b.now ? "now" : ""}">${b.label}</span>`).join("");
+  const weekMins = bars.reduce((n, b) => n + b.mins, 0);
+
+  return `<div class="overall"><b>${pct}%</b><span>本周 ${done} / ${total} 个任务</span></div>
+    <div class="track"><div class="fill" style="width:${pct}%"></div></div>
+    <div class="sec" style="margin-top:20px">
+      <div class="sec-head"><h4>阶段进度</h4><span class="count">三周路线</span></div>
+      ${plan.phases.map((p, i) => {
+        const [a, b] = phaseDayRange(i);
+        let t2 = 0, d2 = 0;
+        for (let d = a; d <= b; d++) plan.days[d].tasks.forEach(x => { t2++; if (x.done) d2++; });
+        const pp = t2 ? Math.round(d2 / t2 * 100) : 0;
+        return `<div style="margin-bottom:9px">
+          <div class="phase-top"><span style="font-size:12px">${p.name}</span><b>${pp}%</b></div>
+          <div class="track" style="margin-top:5px"><div class="fill" style="width:${pp}%"></div></div>
+        </div>`;
+      }).join("")}
+    </div>
+    <div class="sec">
+      <div class="sec-head"><h4>每日完成时长</h4><span class="count">分钟</span></div>
+      <div class="chart">${chart}</div>
+      <div class="chart-label">${labels}</div>
+      <div class="day-sum"><span>本周合计</span><b>${Math.floor(weekMins / 60)}h ${String(weekMins % 60).padStart(2, "0")}m</b></div>
+    </div>`;
+}
+
+function renderDetail(rebuildTabs) {
+  const t = cur();
+  const plan = t.plan;
+  document.querySelectorAll(".tab").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === app.tab);
+  });
+
+  if (!plan) {
+    detailBody.innerHTML = emptyDetail();
+    return;
+  }
+
+  if (app.tab === "schedule") detailBody.innerHTML = renderSchedule(plan);
+  else if (app.tab === "path") detailBody.innerHTML = renderPath(plan);
+  else if (app.tab === "res") detailBody.innerHTML = renderRes(plan);
+  else detailBody.innerHTML = renderProg(plan);
+
+  detailBody.querySelectorAll("[data-day]").forEach(b => {
+    b.addEventListener("click", () => { app.day = +b.dataset.day; renderDetail(); });
+  });
+  detailBody.querySelectorAll("[data-task]").forEach(el => {
+    el.addEventListener("click", () => {
+      const task = plan.days[app.day].tasks[+el.dataset.task];
+      task.done = !task.done;
+      renderDetail();
+      updateFocus(plan);
+    });
+  });
+}
+
+function updateFocus(plan) {
+  let mins = 0;
+  plan.days.forEach(d => d.tasks.forEach(x => { if (x.done) mins += x.min; }));
+  const txt = Math.floor(mins / 60) + "h " + String(mins % 60).padStart(2, "0") + "m";
+  document.querySelector(".focus-row b").textContent = txt;
+  document.querySelector(".focus-bar span").style.width = Math.min(100, mins / 600 * 100) + "%";
+}
+
+/* ================= 抽屉（窄屏） ================= */
+const backdrop = document.getElementById("backdrop");
+function openDrawer() { detailEl.classList.add("open"); backdrop.classList.add("show"); }
+function closeDrawer() { detailEl.classList.remove("open"); backdrop.classList.remove("show"); }
+document.getElementById("dToggle").addEventListener("click", () => {
+  detailEl.classList.contains("open") ? closeDrawer() : openDrawer();
+});
+backdrop.addEventListener("click", closeDrawer);
+
+/* ================= 事件 ================= */
+document.getElementById("tabs").addEventListener("click", e => {
+  const btn = e.target.closest(".tab");
+  if (!btn) return;
+  app.tab = btn.dataset.tab;
+  renderDetail();
+});
+
+sendEl.addEventListener("click", handleSend);
+inputEl.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
+});
+inputEl.addEventListener("input", () => {
+  inputEl.style.height = "auto";
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 130) + "px";
+});
+
+document.getElementById("newChat").addEventListener("click", () => {
+  const id = "n" + Date.now();
+  app.threads.unshift({ id, title: "新的学习对话", group: "今天", time: "刚刚", messages: [], plan: null });
+  app.currentId = id;
+  app.tab = "schedule";
+  app.day = 0;
+  chip.textContent = "学习模式";
+  chip.classList.remove("running");
+  renderThreads(); renderChat(); renderDetail();
+  inputEl.focus();
+});
+document.addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
+    e.preventDefault();
+    document.getElementById("newChat").click();
+  }
+});
+
+/* ================= 启动 ================= */
+renderThreads();
+renderChat();
+renderDetail();
+</script>
+</body>
+</html>
