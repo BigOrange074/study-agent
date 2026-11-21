@@ -1,6 +1,6 @@
 # Learning Planning Assistant 架构设计
 
-状态：基础框架已实现；Planning 多 Agent 循环（Planner / Executor / Critic）已接入，LLM 暂用 DeepSeek；具体业务功能待确认。
+当前保留原 Planning 与 Onboarding 模块，新增独立材料练习模块 `/learning`。材料提取链、练习 Agent 和评估 Agent 通过知识点、题目、评分及建议记录串联；工具顺序固定，不宣称自主规划。完整业务架构见 [材料练习整体实现](LEARNING_FEATURE_IMPLEMENTATION.md)。
 
 ## 1. 技术与部署
 

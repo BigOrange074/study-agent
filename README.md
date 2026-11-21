@@ -4,6 +4,11 @@
 
 架构设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
+材料练习：启动后访问 `/learning`，上传 PDF、DOCX、PPTX、XLSX、CSV、HTML、TXT/Markdown，通过 LangChain 结构化链提取知识点，由练习和评估两个 Agent 出题、判分及生成报告；按表现调整权重，并将错误原因假设交给后续出题。
+运行、Agent prompt/tool 边界、实验结果见 [材料练习实现](docs/LEARNING_AGENTS.md)。旧固定题库 Demo 已移除。
+
+整体业务、架构、文件解析、数据库、Agent、API 和验证说明见 [材料练习整体实现文档](docs/LEARNING_FEATURE_IMPLEMENTATION.md)。
+
 ## 目录
 
 - `frontend/`：页面、样式、JavaScript 与静态资源。

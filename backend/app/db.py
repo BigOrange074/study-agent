@@ -25,5 +25,7 @@ def get_connection(database_path: Path | None = None) -> Iterator[sqlite3.Connec
 
 def init_database(database_path: Path | None = None) -> None:
     from app.models.resource import RESOURCE_SCHEMA
+    from app.models.learning import LEARNING_SCHEMA
     with get_connection(database_path) as connection:
         connection.executescript(RESOURCE_SCHEMA)
+        connection.executescript(LEARNING_SCHEMA)

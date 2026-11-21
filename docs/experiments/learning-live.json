@@ -1,0 +1,864 @@
+{
+  "material": {
+    "id": 1,
+    "title": "python-live-check.md",
+    "status": "pending"
+  },
+  "extraction": {
+    "points": [
+      {
+        "id": 1,
+        "resource_id": 1,
+        "name": "def 定义函数",
+        "explanation": "Python 中使用 def 关键字定义函数，函数可接收参数并返回结果。",
+        "evidence": "函数使用 def 定义。参数接收调用者传入的数据，例如 def add(a, b): return a + b。",
+        "attempts": 0,
+        "errors": 0,
+        "streak": 0,
+        "weight": 3,
+        "last_practiced": null,
+        "practice_guidance": null
+      },
+      {
+        "id": 2,
+        "resource_id": 1,
+        "name": "print 与 return 的区别",
+        "explanation": "print(x) 只是把值显示到屏幕，并不把值返回给调用者。",
+        "evidence": "print(x) 将 x 显示到屏幕，不会把 x 返回给调用者。",
+        "attempts": 0,
+        "errors": 0,
+        "streak": 0,
+        "weight": 3,
+        "last_practiced": null,
+        "practice_guidance": null
+      },
+      {
+        "id": 3,
+        "resource_id": 1,
+        "name": "return 的作用与提前结束函数",
+        "explanation": "return 把值交给调用者，并立即结束当前函数，其后的语句不再执行。",
+        "evidence": "return x 将 x 交给调用者并立即结束当前函数，return 后的语句不会执行。",
+        "attempts": 0,
+        "errors": 0,
+        "streak": 0,
+        "weight": 3,
+        "last_practiced": null,
+        "practice_guidance": null
+      },
+      {
+        "id": 4,
+        "resource_id": 1,
+        "name": "无返回值函数默认返回 None",
+        "explanation": "函数若没有执行带值的 return，则默认返回 None。",
+        "evidence": "没有执行带值 return 的函数默认返回 None。",
+        "attempts": 0,
+        "errors": 0,
+        "streak": 0,
+        "weight": 3,
+        "last_practiced": null,
+        "practice_guidance": null
+      },
+      {
+        "id": 5,
+        "resource_id": 1,
+        "name": "参数默认值",
+        "explanation": "定义函数时可为参数指定默认值，调用时不传该参数则使用默认值。",
+        "evidence": "def greet(name=\"同学\"): return \"你好，\" + name，其中 name 有默认值；不传入参数时使用默认值。",
+        "attempts": 0,
+        "errors": 0,
+        "streak": 0,
+        "weight": 3,
+        "last_practiced": null,
+        "practice_guidance": null
+      }
+    ],
+    "trace": [
+      {
+        "chain": "material_extraction",
+        "output": "Extraction"
+      }
+    ]
+  },
+  "rounds": [
+    {
+      "id": "cfe22a37e025463a9a535a1be01e9a48",
+      "resource_id": 1,
+      "status": "graded",
+      "questions": [
+        {
+          "knowledge_id": 2,
+          "kind": "choice",
+          "prompt": "下面这段代码执行后，屏幕上会显示什么？\n\ndef show(x):\n    print(x)\n\nresult = show(42)\nprint(result)",
+          "options": [
+            "先显示 42，再显示 42",
+            "先显示 42，再显示 None",
+            "只显示 42",
+            "什么都不显示"
+          ],
+          "answer": "B",
+          "explanation": "show 函数里用的是 print(x)，只是把 42 显示到屏幕，并没有把值返回给调用者；因此 result 得到的是函数默认返回值 None，第二个 print 显示 None。依据：print(x) 将 x 显示到屏幕，不会把 x 返回给调用者。",
+          "adaptation": "",
+          "id": "f36e396df48e49608b531fd5c6bc8c27"
+        },
+        {
+          "knowledge_id": 5,
+          "kind": "choice",
+          "prompt": "定义 def greet(name=\"同学\"): return \"你好，\" + name 之后，下面哪种调用会得到 \"你好，老师\"？",
+          "options": [
+            "greet()",
+            "greet(\"老师\")",
+            "greet(name)",
+            "greet(\"同学\", \"老师\")"
+          ],
+          "answer": "B",
+          "explanation": "name 有默认值 \"同学\"，不传参数时使用默认值，得到 \"你好，同学\"；要得到 \"你好，老师\" 必须显式传入 \"老师\"。依据：定义函数时可为参数指定默认值，调用时不传该参数则使用默认值。",
+          "adaptation": "",
+          "id": "bf5b8d91b549410485f5261ab10eecfb"
+        },
+        {
+          "knowledge_id": 3,
+          "kind": "choice",
+          "prompt": "下面函数被调用 check(5) 时，输出结果是什么？\n\ndef check(n):\n    if n > 0:\n        return \"正数\"\n    print(\"检查结束\")\n    return \"非正数\"",
+          "options": [
+            "先输出“检查结束”，再返回“正数”",
+            "返回“正数”，不输出“检查结束”",
+            "返回“非正数”",
+            "返回 None"
+          ],
+          "answer": "B",
+          "explanation": "n 为 5 时条件成立，执行 return \"正数\" 后函数立即结束，其后的 print 和第二个 return 都不会执行。依据：return 将值交给调用者并立即结束当前函数，return 后的语句不会执行。",
+          "adaptation": "",
+          "id": "b34c1bbb950d4d56bab8904544cb4348"
+        },
+        {
+          "knowledge_id": 1,
+          "kind": "blank",
+          "prompt": "在 Python 中定义函数使用的关键字是 ____。",
+          "options": [],
+          "answer": "def",
+          "explanation": "Python 使用 def 关键字定义函数，函数可接收参数并返回结果，例如 def add(a, b): return a + b。依据：函数使用 def 定义。",
+          "adaptation": "",
+          "id": "60ea61838a6344b4b1bf89ab0516341c"
+        },
+        {
+          "knowledge_id": 4,
+          "kind": "choice",
+          "prompt": "执行下面的代码后，变量 v 的值是什么？\n\ndef log(msg):\n    print(msg)\n\nv = log(\"hi\")",
+          "options": [
+            "\"hi\"",
+            "True",
+            "None",
+            "会报错，因为函数没有 return"
+          ],
+          "answer": "C",
+          "explanation": "log 函数只调用了 print，没有执行带值的 return，因此默认返回 None，v 的值就是 None。依据：没有执行带值 return 的函数默认返回 None。",
+          "adaptation": "",
+          "id": "3a1134d2034047caa7fc79243d6703a7"
+        }
+      ],
+      "selected_knowledge": [
+        {
+          "id": 2,
+          "name": "print 与 return 的区别",
+          "weight": 3
+        },
+        {
+          "id": 5,
+          "name": "参数默认值",
+          "weight": 3
+        },
+        {
+          "id": 3,
+          "name": "return 的作用与提前结束函数",
+          "weight": 3
+        },
+        {
+          "id": 1,
+          "name": "def 定义函数",
+          "weight": 3
+        },
+        {
+          "id": 4,
+          "name": "无返回值函数默认返回 None",
+          "weight": 3
+        }
+      ],
+      "guidance_used": {},
+      "trace": [
+        {
+          "agent": "quiz",
+          "tool": "sample_knowledge",
+          "arguments": {}
+        },
+        {
+          "agent": "quiz",
+          "tool": "read_question_history",
+          "arguments": {}
+        },
+        {
+          "agent": "quiz",
+          "tool_result": "sample_knowledge",
+          "content": "[{\"id\": 2, \"resource_id\": 1, \"name\": \"print 与 return 的区别\", \"explanation\": \"print(x) 只是把值显示到屏幕，并不把值返回给调用者。\", \"evidence\": \"print(x) 将 x 显示到屏幕，不会把 x 返回给调用者。\", \"attempts\": 0, \"errors\": 0, \"streak\": 0, \"weight\": 3, \"last_practiced\": null, \"practice_guidance\": null}, {\"id\": 5, \"resource_id\": 1, \"name\": \"参数默认值\", \"explanation\": \"定义函数时可为参数指定默认值，调用时不传该参数则使用默认值。\", \"evidence\": \"def greet(name=\\\"同学\\\"): return \\\"你好，\\\" + name，其中 name 有默认值；不传入参数时使用默认值。\", \"attempts\": 0, \"errors\": 0, \"streak\": 0, \"weight\": 3, \"last_practiced\": null, \"practice_guidance\": null}, {\"id\": 3, \"resource_id\": 1, \"name\": \"return 的作用与提前结束函数\", \"explanation\": \"return 把值交给调用者，并立即结束当前函数，其后的语句不再执行。\", \"evidence\": \"return x 将 x 交给调用者并立即结束当前函数，return 后的语句不会执行。\", \"attempts\": 0, \"errors\": 0, \"streak\": 0, \"weight\": 3, \"last_practiced\": null, \"practice_guidance\": null}, {\"id\": 1, \"resource_id\": 1, \"name\": \"def 定义函数\", \"explanation\": \"Python 中使用 def 关键字定义函数，函数可接收参数并返回结果。\", \"evidence\": \"函数使用 def 定义。参数接收调用者传入的数据，例如 def add(a, b): return a + b。\", \"attempts\": 0, \"errors\": 0, \"streak\": 0, \"weight\": 3, \"last_practiced\": null, \"practice_guidance\": null}, {\"id\": 4, \"resource_id\": 1, \"name\": \"无返回值函数默认返回 None\", \"explanation\": \"函数若没有执行带值的 return，则默认返回 None。\", \"evidence\": \"没有执行带值 return 的函数默认返回 None。\", \"attempts\": 0, \"errors\": 0, \"streak\": 0, \"weight\": 3, \"last_practiced\": null, \"practice_guidance\": null}]"
+        },
+        {
+          "agent": "quiz",
+          "tool_result": "read_question_history",
+          "content": "[]"
+        },
+        {
+          "agent": "quiz",
+          "tool": "QuizDraft",
+          "arguments": {
+            "questions": [
+              {
+                "knowledge_id": 2,
+                "kind": "choice",
+                "prompt": "下面这段代码执行后，屏幕上会显示什么？\n\ndef show(x):\n    print(x)\n\nresult = show(42)\nprint(result)",
+                "options": [
+                  "先显示 42，再显示 42",
+                  "先显示 42，再显示 None",
+                  "只显示 42",
+                  "什么都不显示"
+                ],
+                "answer": "B",
+                "explanation": "show 函数里用的是 print(x)，只是把 42 显示到屏幕，并没有把值返回给调用者；因此 result 得到的是函数默认返回值 None，第二个 print 显示 None。依据：print(x) 将 x 显示到屏幕，不会把 x 返回给调用者。",
+                "adaptation": ""
+              },
+              {
+                "knowledge_id": 5,
+                "kind": "choice",
+                "prompt": "定义 def greet(name=\"同学\"): return \"你好，\" + name 之后，下面哪种调用会得到 \"你好，老师\"？",
+                "options": [
+                  "greet()",
+                  "greet(\"老师\")",
+                  "greet(name)",
+                  "greet(\"同学\", \"老师\")"
+                ],
+                "answer": "B",
+                "explanation": "name 有默认值 \"同学\"，不传参数时使用默认值，得到 \"你好，同学\"；要得到 \"你好，老师\" 必须显式传入 \"老师\"。依据：定义函数时可为参数指定默认值，调用时不传该参数则使用默认值。",
+                "adaptation": ""
+              },
+              {
+                "knowledge_id": 3,
+                "kind": "choice",
+                "prompt": "下面函数被调用 check(5) 时，输出结果是什么？\n\ndef check(n):\n    if n > 0:\n        return \"正数\"\n    print(\"检查结束\")\n    return \"非正数\"",
+                "options": [
+                  "先输出“检查结束”，再返回“正数”",
+                  "返回“正数”，不输出“检查结束”",
+                  "返回“非正数”",
+                  "返回 None"
+                ],
+                "answer": "B",
+                "explanation": "n 为 5 时条件成立，执行 return \"正数\" 后函数立即结束，其后的 print 和第二个 return 都不会执行。依据：return 将值交给调用者并立即结束当前函数，return 后的语句不会执行。",
+                "adaptation": ""
+              },
+              {
+                "knowledge_id": 1,
+                "kind": "blank",
+                "prompt": "在 Python 中定义函数使用的关键字是 ____。",
+                "answer": "def",
+                "explanation": "Python 使用 def 关键字定义函数，函数可接收参数并返回结果，例如 def add(a, b): return a + b。依据：函数使用 def 定义。",
+                "adaptation": ""
+              },
+              {
+                "knowledge_id": 4,
+                "kind": "choice",
+                "prompt": "执行下面的代码后，变量 v 的值是什么？\n\ndef log(msg):\n    print(msg)\n\nv = log(\"hi\")",
+                "options": [
+                  "\"hi\"",
+                  "True",
+                  "None",
+                  "会报错，因为函数没有 return"
+                ],
+                "answer": "C",
+                "explanation": "log 函数只调用了 print，没有执行带值的 return，因此默认返回 None，v 的值就是 None。依据：没有执行带值 return 的函数默认返回 None。",
+                "adaptation": ""
+              }
+            ]
+          }
+        },
+        {
+          "agent": "quiz",
+          "tool_result": "QuizDraft",
+          "content": "Returning structured response: questions=[Question(knowledge_id=2, kind='choice', prompt='下面这段代码执行后，屏幕上会显示什么？\\n\\ndef show(x):\\n    print(x)\\n\\nresult = show(42)\\nprint(result)', options=['先显示 42，再显示 42', '先显示 42，再显示 None', '只显示 42', '什么都不显示'], answer='B', explanation='show 函数里用的是 print(x)，只是把 42 显示到屏幕，并没有把值返回给调用者；因此 result 得到的是函数默认返回值 None，第二个 print 显示 None。依据：print(x) 将 x 显示到屏幕，不会把 x 返回给调用者。', adaptation=''), Question(knowledge_id=5, kind='choice', prompt='定义 def greet(name=\"同学\"): return \"你好，\" + name 之后，下面哪种调用会得到 \"你好，老师\"？', options=['greet()', 'greet(\"老师\")', 'greet(name)', 'greet(\"同学\", \"老师\")'], answer='B', explanation='name 有默认值 \"同学\"，不传参数时使用默认值，得到 \"你好，同学\"；要得到 \"你好，老师\" 必须显式传入 \"老师\"。依据：定义函数时可为参数指定默认值，调用时不传该参数则使用默认值。', adaptation=''), Question(knowledge_id=3, kind='choice', prompt='下面函数被调用 check(5) 时，输出结果是什么？\\n\\ndef check(n):\\n    if n > 0:\\n        return \"正数\"\\n    print(\"检查结束\")\\n    return \"非正数\"', options=['先输出“检查结束”，再返回“正数”', '返回“正数”，不输出“检查结束”', '返回“非正数”', '返回 None'], answer='B', explanation='n 为 5 时条件成立，执行 return \"正数\" 后函数立即结束，其后的 print 和第二个 return 都不会执行。依据：return 将值交给调用者并立即结束当前函数，return 后的语句不会执行。', adaptation=''), Question(knowledge_id=1, kind='blank', prompt='在 Python 中定义函数使用的关键字是 ____。', options=[], answer='def', explanation='Python 使用 def 关键字定义函数，函数可接收参数并返回结果，例如 def add(a, b): return a + b。依据：函数使用 def 定义。', adaptation=''), Question(knowledge_id=4, kind='choice', prompt='执行下面的代码后，变量 v 的值是什么？\\n\\ndef log(msg):\\n    print(msg)\\n\\nv = log(\"hi\")', options=['\"hi\"', 'True', 'None', '会报错，因为函数没有 return'], answer='C', explanation='log 函数只调用了 print，没有执行带值的 return，因此默认返回 None，v 的值就是 None。依据：没有执行带值 return 的函数默认返回 None。', adaptation='')]"
+        },
+        {
+          "agent": "assessment",
+          "tool": "read_submission",
+          "arguments": {}
+        },
+        {
+          "agent": "assessment",
+          "tool_result": "read_submission",
+          "content": "{\"questions\": [{\"knowledge_id\": 2, \"kind\": \"choice\", \"prompt\": \"下面这段代码执行后，屏幕上会显示什么？\\n\\ndef show(x):\\n    print(x)\\n\\nresult = show(42)\\nprint(result)\", \"options\": [\"先显示 42，再显示 42\", \"先显示 42，再显示 None\", \"只显示 42\", \"什么都不显示\"], \"answer\": \"B\", \"explanation\": \"show 函数里用的是 print(x)，只是把 42 显示到屏幕，并没有把值返回给调用者；因此 result 得到的是函数默认返回值 None，第二个 print 显示 None。依据：print(x) 将 x 显示到屏幕，不会把 x 返回给调用者。\", \"adaptation\": \"\", \"id\": \"f36e396df48e49608b531fd5c6bc8c27\"}, {\"knowledge_id\": 5, \"kind\": \"choice\", \"prompt\": \"定义 def greet(name=\\\"同学\\\"): return \\\"你好，\\\" + name 之后，下面哪种调用会得到 \\\"你好，老师\\\"？\", \"options\": [\"greet()\", \"greet(\\\"老师\\\")\", \"greet(name)\", \"greet(\\\"同学\\\", \\\"老师\\\")\"], \"answer\": \"B\", \"explanation\": \"name 有默认值 \\\"同学\\\"，不传参数时使用默认值，得到 \\\"你好，同学\\\"；要得到 \\\"你好，老师\\\" 必须显式传入 \\\"老师\\\"。依据：定义函数时可为参数指定默认值，调用时不传该参数则使用默认值。\", \"adaptation\": \"\", \"id\": \"bf5b8d91b549410485f5261ab10eecfb\"}, {\"knowledge_id\": 3, \"kind\": \"choice\", \"prompt\": \"下面函数被调用 check(5) 时，输出结果是什么？\\n\\ndef check(n):\\n    if n > 0:\\n        return \\\"正数\\\"\\n    print(\\\"检查结束\\\")\\n    return \\\"非正数\\\"\", \"options\": [\"先输出“检查结束”，再返回“正数”\", \"返回“正数”，不输出“检查结束”\", \"返回“非正数”\", \"返回 None\"], \"answer\": \"B\", \"explanation\": \"n 为 5 时条件成立，执行 return \\\"正数\\\" 后函数立即结束，其后的 print 和第二个 return 都不会执行。依据：return 将值交给调用者并立即结束当前函数，return 后的语句不会执行。\", \"adaptation\": \"\", \"id\": \"b34c1bbb950d4d56bab8904544cb4348\"}, {\"knowledge_id\": 1, \"kind\": \"blank\", \"prompt\": \"在 Python 中定义函数使用的关键字是 ____。\", \"options\": [], \"answer\": \"def\", \"explanation\": \"Python 使用 def 关键字定义函数，函数可接收参数并返回结果，例如 def add(a, b): return a + b。依据：函数使用 def 定义。\", \"adaptation\": \"\", \"id\": \"60ea61838a6344b4b1bf89ab0516341c\"}, {\"knowledge_id\": 4, \"kind\": \"choice\", \"prompt\": \"执行下面的代码后，变量 v 的值是什么？\\n\\ndef log(msg):\\n    print(msg)\\n\\nv = log(\\\"hi\\\")\", \"options\": [\"\\\"hi\\\"\", \"True\", \"None\", \"会报错，因为函数没有 return\"], \"answer\": \"C\", \"explanation\": \"log 函数只调用了 print，没有执行带值的 return，因此默认返回 None，v 的值就是 None。依据：没有执行带值 return 的函数默认返回 None。\", \"adaptation\": \"\", \"id\": \"3a1134d2034047caa7fc79243d6703a7\"}], \"answers\": {\"f36e396df48e49608b531fd5c6bc8c27\": \"不知道\", \"bf5b8d91b549410485f5261ab10eecfb\": \"不知道\", \"b34c1bbb950d4d56bab8904544cb4348\": \"不知道\", \"60ea61838a6344b4b1bf89ab0516341c\": \"不知道\", \"3a1134d2034047caa7fc79243d6703a7\": \"不知道\"}, \"knowledge\": [{\"id\": 1, \"resource_id\": 1, \"name\": \"def 定义函数\", \"explanation\": \"Python 中使用 def 关键字定义函数，函数可接收参数并返回结果。\", \"evidence\": \"函数使用 def 定义。参数接收调用者传入的数据，例如 def add(a, b): return a + b。\", \"attempts\": 0, \"errors\": 0, \"streak\": 0, \"weight\": 3, \"last_practiced\": null, \"practice_guidance\": null}, {\"id\": 2, \"resource_id\": 1, \"name\": \"print 与 return 的区别\", \"explanation\": \"print(x) 只是把值显示到屏幕，并不把值返回给调用者。\", \"evidence\": \"print(x) 将 x 显示到屏幕，不会把 x 返回给调用者。\", \"attempts\": 0, \"errors\": 0, \"streak\": 0, \"weight\": 3, \"last_practiced\": null, \"practice_guidance\": null}, {\"id\": 3, \"resource_id\": 1, \"name\": \"return 的作用与提前结束函数\", \"explanation\": \"return 把值交给调用者，并立即结束当前函数，其后的语句不再执行。\", \"evidence\": \"return x 将 x 交给调用者并立即结束当前函数，return 后的语句不会执行。\", \"attempts\": 0, \"errors\": 0, \"streak\": 0, \"weight\": 3, \"last_practiced\": null, \"practice_guidance\": null}, {\"id\": 4, \"resource_id\": 1, \"name\": \"无返回值函数默认返回 None\", \"explanation\": \"函数若没有执行带值的 return，则默认返回 None。\", \"evidence\": \"没有执行带值 return 的函数默认返回 None。\", \"attempts\": 0, \"errors\": 0, \"streak\": 0, \"weight\": 3, \"last_practiced\": null, \"practice_guidance\": null}, {\"id\": 5, \"resource_id\": 1, \"name\": \"参数默认值\", \"explanation\": \"定义函数时可为参数指定默认值，调用时不传该参数则使用默认值。\", \"evidence\": \"def greet(name=\\\"同学\\\"): return \\\"你好，\\\" + name，其中 name 有默认值；不传入参数时使用默认值。\", \"attempts\": 0, \"errors\": 0, \"streak\": 0, \"weight\": 3, \"last_practiced\": null, \"practice_guidance\": null}]}"
+        },
+        {
+          "agent": "assessment",
+          "tool": "Report",
+          "arguments": {
+            "grades": [
+              {
+                "question_id": "f36e396df48e49608b531fd5c6bc8c27",
+                "correct": false,
+                "feedback": "未作答（回答“不知道”）。正确答案是 B：show(42) 里的 print 只把 42 显示到屏幕，函数没有 return，因此 result 得到 None，第二个 print 显示 None。",
+                "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是把 print 当成了返回值，还是完全不理解函数返回值机制。",
+                "next_check": "验证是否理解 print 只输出、不返回值：给出一个只含 print 的函数，问调用后变量得到什么。",
+                "question_suggestion": "先用最基础的两步对比题：def f(x): print(x) 与 def g(x): return x，分别问 a=f(1)、b=g(1) 后 a、b 的值，再过渡到本题的双 print 场景。"
+              },
+              {
+                "question_id": "bf5b8d91b549410485f5261ab10eecfb",
+                "correct": false,
+                "feedback": "未作答（回答“不知道”）。正确答案是 B：greet(\"老师\") 显式传入参数，得到 \"你好，老师\"；greet() 会用默认值得到 \"你好，同学\"。",
+                "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不清楚默认值何时生效，还是不清楚实参如何传给形参。",
+                "next_check": "验证是否掌握“不传参用默认值、传参覆盖默认值”这一区分。",
+                "question_suggestion": "出基础区分题：def greet(name=\"同学\") 下分别问 greet() 和 greet(\"老师\") 的返回值，并追问“默认值在什么情况下才被使用”。"
+              },
+              {
+                "question_id": "b34c1bbb950d4d56bab8904544cb4348",
+                "correct": false,
+                "feedback": "未作答（回答“不知道”）。正确答案是 B：n=5 时条件成立，执行 return \"正数\" 后函数立即结束，后面的 print 和 return 都不会执行。",
+                "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不了解 return 会提前结束函数，还是对 if 分支执行流程不清楚。",
+                "next_check": "验证是否知道 return 执行后函数立即结束、其后语句不执行。",
+                "question_suggestion": "出最小化题：def f(n): return 1; print(\"x\")，问调用 f(1) 时是否会打印 \"x\"；再扩展到 if 分支内 return 的场景。"
+              },
+              {
+                "question_id": "60ea61838a6344b4b1bf89ab0516341c",
+                "correct": false,
+                "feedback": "未作答（回答“不知道”）。正确答案是 def：Python 用 def 关键字定义函数，如 def add(a, b): return a + b。",
+                "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是完全没记住关键字，还是与其他语言（如 function）混淆。",
+                "next_check": "验证能否写出一个最简单的函数定义并说出所用关键字。",
+                "question_suggestion": "出补全代码题：____ add(a, b): return a + b，并附一个“写出定义求两数之和函数”的小任务，确认关键字 def 的拼写与位置。"
+              },
+              {
+                "question_id": "3a1134d2034047caa7fc79243d6703a7",
+                "correct": false,
+                "feedback": "未作答（回答“不知道”）。正确答案是 C：log 只调用 print，没有执行带值的 return，因此默认返回 None，v 为 None；函数没有 return 并不会报错。",
+                "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不知道默认返回 None，还是误以为缺少 return 会报错。",
+                "next_check": "验证是否知道“没有带值 return 的函数默认返回 None 且不报错”。",
+                "question_suggestion": "出对比题：def f(): pass 与 def g(): return 1，分别问 f()、g() 的值，并加一个干扰项“会报错”，检验是否排除该误解。"
+              }
+            ],
+            "summary": "本轮 5 题全部回答“不知道”，均未得分，覆盖 def 定义函数、print 与 return 的区别、return 提前结束函数、无返回值默认返回 None、参数默认值五个知识点。由于全部为“不知道”，无法判断具体误解所在，只能确认这些基础概念目前尚未建立可用的判断依据，需要从最基础的区分题重新核实。",
+            "advice": "建议先做最小对比练习：①print 与 return 各写一个函数，观察变量拿到什么；②无 return 的函数返回 None 且不报错；③if 分支中 return 后语句不执行；④默认参数传与不传的差别；⑤默写 def 定义函数。每题先预测输出再运行验证。"
+          }
+        },
+        {
+          "agent": "assessment",
+          "tool_result": "Report",
+          "content": "Returning structured response: grades=[Grade(question_id='f36e396df48e49608b531fd5c6bc8c27', correct=False, feedback='未作答（回答“不知道”）。正确答案是 B：show(42) 里的 print 只把 42 显示到屏幕，函数没有 return，因此 result 得到 None，第二个 print 显示 None。', possible_misunderstanding='原因不明：用户仅回答“不知道”，无法判断是把 print 当成了返回值，还是完全不理解函数返回值机制。', next_check='验证是否理解 print 只输出、不返回值：给出一个只含 print 的函数，问调用后变量得到什么。', question_suggestion='先用最基础的两步对比题：def f(x): print(x) 与 def g(x): return x，分别问 a=f(1)、b=g(1) 后 a、b 的值，再过渡到本题的双 print 场景。'), Grade(question_id='bf5b8d91b549410485f5261ab10eecfb', correct=False, feedback='未作答（回答“不知道”）。正确答案是 B：greet(\"老师\") 显式传入参数，得到 \"你好，老师\"；greet() 会用默认值得到 \"你好，同学\"。', possible_misunderstanding='原因不明：用户仅回答“不知道”，无法判断是不清楚默认值何时生效，还是不清楚实参如何传给形参。', next_check='验证是否掌握“不传参用默认值、传参覆盖默认值”这一区分。', question_suggestion='出基础区分题：def greet(name=\"同学\") 下分别问 greet() 和 greet(\"老师\") 的返回值，并追问“默认值在什么情况下才被使用”。'), Grade(question_id='b34c1bbb950d4d56bab8904544cb4348', correct=False, feedback='未作答（回答“不知道”）。正确答案是 B：n=5 时条件成立，执行 return \"正数\" 后函数立即结束，后面的 print 和 return 都不会执行。', possible_misunderstanding='原因不明：用户仅回答“不知道”，无法判断是不了解 return 会提前结束函数，还是对 if 分支执行流程不清楚。', next_check='验证是否知道 return 执行后函数立即结束、其后语句不执行。', question_suggestion='出最小化题：def f(n): return 1; print(\"x\")，问调用 f(1) 时是否会打印 \"x\"；再扩展到 if 分支内 return 的场景。'), Grade(question_id='60ea61838a6344b4b1bf89ab0516341c', correct=False, feedback='未作答（回答“不知道”）。正确答案是 def：Python 用 def 关键字定义函数，如 def add(a, b): return a + b。', possible_misunderstanding='原因不明：用户仅回答“不知道”，无法判断是完全没记住关键字，还是与其他语言（如 function）混淆。', next_check='验证能否写出一个最简单的函数定义并说出所用关键字。', question_suggestion='出补全代码题：____ add(a, b): return a + b，并附一个“写出定义求两数之和函数”的小任务，确认关键字 def 的拼写与位置。'), Grade(question_id='3a1134d2034047caa7fc79243d6703a7', correct=False, feedback='未作答（回答“不知道”）。正确答案是 C：log 只调用 print，没有执行带值的 return，因此默认返回 None，v 为 None；函数没有 return 并不会报错。', possible_misunderstanding='原因不明：用户仅回答“不知道”，无法判断是不知道默认返回 None，还是误以为缺少 return 会报错。', next_check='验证是否知道“没有带值 return 的函数默认返回 None 且不报错”。', question_suggestion='出对比题：def f(): pass 与 def g(): return 1，分别问 f()、g() 的值，并加一个干扰项“会报错”，检验是否排除该误解。')] summary='本轮 5 题全部回答“不知道”，均未得分，覆盖 def 定义函数、print 与 return 的区别、return 提前结束函数、无返回值默认返回 None、参数默认值五个知识点。由于全部为“不知道”，无法判断具体误解所在，只能确认这些基础概念目前尚未建立可用的判断依据，需要从最基础的区分题重新核实。' advice='建议先做最小对比练习：①print 与 return 各写一个函数，观察变量拿到什么；②无 return 的函数返回 None 且不报错；③if 分支中 return 后语句不执行；④默认参数传与不传的差别；⑤默写 def 定义函数。每题先预测输出再运行验证。'"
+        }
+      ],
+      "answers": {
+        "f36e396df48e49608b531fd5c6bc8c27": "不知道",
+        "bf5b8d91b549410485f5261ab10eecfb": "不知道",
+        "b34c1bbb950d4d56bab8904544cb4348": "不知道",
+        "60ea61838a6344b4b1bf89ab0516341c": "不知道",
+        "3a1134d2034047caa7fc79243d6703a7": "不知道"
+      },
+      "report": {
+        "grades": [
+          {
+            "question_id": "f36e396df48e49608b531fd5c6bc8c27",
+            "correct": false,
+            "feedback": "未作答（回答“不知道”）。正确答案是 B：show(42) 里的 print 只把 42 显示到屏幕，函数没有 return，因此 result 得到 None，第二个 print 显示 None。",
+            "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是把 print 当成了返回值，还是完全不理解函数返回值机制。",
+            "next_check": "验证是否理解 print 只输出、不返回值：给出一个只含 print 的函数，问调用后变量得到什么。",
+            "question_suggestion": "先用最基础的两步对比题：def f(x): print(x) 与 def g(x): return x，分别问 a=f(1)、b=g(1) 后 a、b 的值，再过渡到本题的双 print 场景。",
+            "guidance": {
+              "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是把 print 当成了返回值，还是完全不理解函数返回值机制。",
+              "next_check": "验证是否理解 print 只输出、不返回值：给出一个只含 print 的函数，问调用后变量得到什么。",
+              "question_suggestion": "先用最基础的两步对比题：def f(x): print(x) 与 def g(x): return x，分别问 a=f(1)、b=g(1) 后 a、b 的值，再过渡到本题的双 print 场景。"
+            }
+          },
+          {
+            "question_id": "bf5b8d91b549410485f5261ab10eecfb",
+            "correct": false,
+            "feedback": "未作答（回答“不知道”）。正确答案是 B：greet(\"老师\") 显式传入参数，得到 \"你好，老师\"；greet() 会用默认值得到 \"你好，同学\"。",
+            "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不清楚默认值何时生效，还是不清楚实参如何传给形参。",
+            "next_check": "验证是否掌握“不传参用默认值、传参覆盖默认值”这一区分。",
+            "question_suggestion": "出基础区分题：def greet(name=\"同学\") 下分别问 greet() 和 greet(\"老师\") 的返回值，并追问“默认值在什么情况下才被使用”。",
+            "guidance": {
+              "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不清楚默认值何时生效，还是不清楚实参如何传给形参。",
+              "next_check": "验证是否掌握“不传参用默认值、传参覆盖默认值”这一区分。",
+              "question_suggestion": "出基础区分题：def greet(name=\"同学\") 下分别问 greet() 和 greet(\"老师\") 的返回值，并追问“默认值在什么情况下才被使用”。"
+            }
+          },
+          {
+            "question_id": "b34c1bbb950d4d56bab8904544cb4348",
+            "correct": false,
+            "feedback": "未作答（回答“不知道”）。正确答案是 B：n=5 时条件成立，执行 return \"正数\" 后函数立即结束，后面的 print 和 return 都不会执行。",
+            "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不了解 return 会提前结束函数，还是对 if 分支执行流程不清楚。",
+            "next_check": "验证是否知道 return 执行后函数立即结束、其后语句不执行。",
+            "question_suggestion": "出最小化题：def f(n): return 1; print(\"x\")，问调用 f(1) 时是否会打印 \"x\"；再扩展到 if 分支内 return 的场景。",
+            "guidance": {
+              "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不了解 return 会提前结束函数，还是对 if 分支执行流程不清楚。",
+              "next_check": "验证是否知道 return 执行后函数立即结束、其后语句不执行。",
+              "question_suggestion": "出最小化题：def f(n): return 1; print(\"x\")，问调用 f(1) 时是否会打印 \"x\"；再扩展到 if 分支内 return 的场景。"
+            }
+          },
+          {
+            "question_id": "60ea61838a6344b4b1bf89ab0516341c",
+            "correct": false,
+            "feedback": "未作答（回答“不知道”）。正确答案是 def：Python 用 def 关键字定义函数，如 def add(a, b): return a + b。",
+            "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是完全没记住关键字，还是与其他语言（如 function）混淆。",
+            "next_check": "验证能否写出一个最简单的函数定义并说出所用关键字。",
+            "question_suggestion": "出补全代码题：____ add(a, b): return a + b，并附一个“写出定义求两数之和函数”的小任务，确认关键字 def 的拼写与位置。",
+            "guidance": {
+              "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是完全没记住关键字，还是与其他语言（如 function）混淆。",
+              "next_check": "验证能否写出一个最简单的函数定义并说出所用关键字。",
+              "question_suggestion": "出补全代码题：____ add(a, b): return a + b，并附一个“写出定义求两数之和函数”的小任务，确认关键字 def 的拼写与位置。"
+            }
+          },
+          {
+            "question_id": "3a1134d2034047caa7fc79243d6703a7",
+            "correct": false,
+            "feedback": "未作答（回答“不知道”）。正确答案是 C：log 只调用 print，没有执行带值的 return，因此默认返回 None，v 为 None；函数没有 return 并不会报错。",
+            "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不知道默认返回 None，还是误以为缺少 return 会报错。",
+            "next_check": "验证是否知道“没有带值 return 的函数默认返回 None 且不报错”。",
+            "question_suggestion": "出对比题：def f(): pass 与 def g(): return 1，分别问 f()、g() 的值，并加一个干扰项“会报错”，检验是否排除该误解。",
+            "guidance": {
+              "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不知道默认返回 None，还是误以为缺少 return 会报错。",
+              "next_check": "验证是否知道“没有带值 return 的函数默认返回 None 且不报错”。",
+              "question_suggestion": "出对比题：def f(): pass 与 def g(): return 1，分别问 f()、g() 的值，并加一个干扰项“会报错”，检验是否排除该误解。"
+            }
+          }
+        ],
+        "summary": "本轮 5 题全部回答“不知道”，均未得分，覆盖 def 定义函数、print 与 return 的区别、return 提前结束函数、无返回值默认返回 None、参数默认值五个知识点。由于全部为“不知道”，无法判断具体误解所在，只能确认这些基础概念目前尚未建立可用的判断依据，需要从最基础的区分题重新核实。",
+        "advice": "建议先做最小对比练习：①print 与 return 各写一个函数，观察变量拿到什么；②无 return 的函数返回 None 且不报错；③if 分支中 return 后语句不执行；④默认参数传与不传的差别；⑤默写 def 定义函数。每题先预测输出再运行验证。"
+      },
+      "correct_count": 0
+    },
+    {
+      "id": "f813b5f3de3740a0aef83bb1b3150b97",
+      "resource_id": 1,
+      "status": "graded",
+      "questions": [
+        {
+          "knowledge_id": 4,
+          "kind": "choice",
+          "prompt": "阅读下面两个函数：\n\ndef f():\n    pass\n\ndef g():\n    return 1\n\n分别执行 a = f() 和 b = g()，下列说法正确的是？",
+          "options": [
+            "a 是 None，b 是 1，两次调用都不会报错",
+            "a 是 None，b 是 1，但调用 f() 会报错",
+            "a 是 0，b 是 1",
+            "f() 没有返回值，所以 a = f() 这一行会抛出异常"
+          ],
+          "answer": "A",
+          "explanation": "没有执行带值 return 的函数默认返回 None，且不会报错；g 中有 return 1，所以 b 为 1。",
+          "adaptation": "针对上轮“不知道”无法区分是否误以为缺少 return 会报错，本题用 f()（pass）与 g()（return 1）对比，并设置“会报错”干扰项，验证是否排除该误解。",
+          "id": "c9819835ce8d42d49bfb3cb09327e9bf"
+        },
+        {
+          "knowledge_id": 2,
+          "kind": "choice",
+          "prompt": "下面代码运行后，屏幕上显示的内容依次是什么？\n\ndef f(x):\n    print(x)\n\ndef g(x):\n    return x\n\na = f(1)\nb = g(1)\nprint(a, b)",
+          "options": [
+            "1 然后 1 1",
+            "1 然后 None 1",
+            "1 1 然后 None",
+            "只显示 1 1"
+          ],
+          "answer": "B",
+          "explanation": "f 中只有 print(x)，会把 1 显示到屏幕但不返回值，所以 a 为 None；g 用 return 把 1 交给调用者，b 为 1。最后 print(a, b) 显示 None 1。",
+          "adaptation": "按建议先用最基础的两步对比（只 print 的函数 vs 只 return 的函数），再问调用后变量得到什么，验证是否理解 print 只输出、不返回值。",
+          "id": "afaa78c235274bfc88a6acee6d72585b"
+        },
+        {
+          "knowledge_id": 5,
+          "kind": "choice",
+          "prompt": "已知：\n\ndef greet(name=\"同学\"):\n    return \"你好，\" + name\n\n下面哪一组结果完全正确？",
+          "options": [
+            "greet() 返回 \"你好，同学\"；greet(\"老师\") 返回 \"你好，老师\"",
+            "greet() 会报错，因为缺少参数；greet(\"老师\") 返回 \"你好，老师\"",
+            "greet() 返回 \"你好，\"；greet(\"老师\") 返回 \"你好，同学\"",
+            "greet() 返回 \"你好，同学\"；greet(\"老师\") 仍返回 \"你好，同学\""
+          ],
+          "answer": "A",
+          "explanation": "定义时给 name 指定了默认值 \"同学\"，调用时不传该参数就使用默认值；传入 \"老师\" 时实参覆盖默认值。",
+          "adaptation": "按建议出“不传参用默认值、传参覆盖默认值”的区分题，并加入“缺少参数会报错”“传参不覆盖默认值”两个干扰项，验证默认值何时生效。",
+          "id": "da441aeff516425c8e34a6122c0d818e"
+        },
+        {
+          "knowledge_id": 3,
+          "kind": "choice",
+          "prompt": "执行下面的代码，屏幕上会显示什么？\n\ndef f(n):\n    return 1\n    print(\"x\")\n\nprint(f(1))",
+          "options": [
+            "先显示 x，再显示 1",
+            "只显示 1，不会显示 x",
+            "只显示 x",
+            "什么也不显示"
+          ],
+          "answer": "B",
+          "explanation": "return 1 把值交给调用者并立即结束函数，其后的 print(\"x\") 不会执行；外层 print 显示返回值 1。",
+          "adaptation": "按建议出最小化题（return 后紧跟 print），验证是否知道 return 执行后函数立即结束、其后语句不执行。",
+          "id": "9da79424d3584d7ebb1a1cefa25d3401"
+        },
+        {
+          "knowledge_id": 1,
+          "kind": "blank",
+          "prompt": "补全下面的函数定义，使其能返回两个数之和：\n\n____ add(a, b):\n    return a + b",
+          "options": [],
+          "answer": "def",
+          "explanation": "Python 使用 def 关键字定义函数，参数接收调用者传入的数据，例如 def add(a, b): return a + b。",
+          "adaptation": "按建议出补全代码题，确认关键字 def 的拼写与位置，排除与 function 等关键字混淆。",
+          "id": "4f12e9401b92455f8ac34567d9fec7e8"
+        }
+      ],
+      "selected_knowledge": [
+        {
+          "id": 4,
+          "name": "无返回值函数默认返回 None",
+          "weight": 5
+        },
+        {
+          "id": 2,
+          "name": "print 与 return 的区别",
+          "weight": 5
+        },
+        {
+          "id": 5,
+          "name": "参数默认值",
+          "weight": 5
+        },
+        {
+          "id": 3,
+          "name": "return 的作用与提前结束函数",
+          "weight": 5
+        },
+        {
+          "id": 1,
+          "name": "def 定义函数",
+          "weight": 5
+        }
+      ],
+      "guidance_used": {
+        "4": {
+          "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不知道默认返回 None，还是误以为缺少 return 会报错。",
+          "next_check": "验证是否知道“没有带值 return 的函数默认返回 None 且不报错”。",
+          "question_suggestion": "出对比题：def f(): pass 与 def g(): return 1，分别问 f()、g() 的值，并加一个干扰项“会报错”，检验是否排除该误解。",
+          "source_quiz_id": "cfe22a37e025463a9a535a1be01e9a48",
+          "source_question_id": "3a1134d2034047caa7fc79243d6703a7"
+        },
+        "2": {
+          "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是把 print 当成了返回值，还是完全不理解函数返回值机制。",
+          "next_check": "验证是否理解 print 只输出、不返回值：给出一个只含 print 的函数，问调用后变量得到什么。",
+          "question_suggestion": "先用最基础的两步对比题：def f(x): print(x) 与 def g(x): return x，分别问 a=f(1)、b=g(1) 后 a、b 的值，再过渡到本题的双 print 场景。",
+          "source_quiz_id": "cfe22a37e025463a9a535a1be01e9a48",
+          "source_question_id": "f36e396df48e49608b531fd5c6bc8c27"
+        },
+        "5": {
+          "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不清楚默认值何时生效，还是不清楚实参如何传给形参。",
+          "next_check": "验证是否掌握“不传参用默认值、传参覆盖默认值”这一区分。",
+          "question_suggestion": "出基础区分题：def greet(name=\"同学\") 下分别问 greet() 和 greet(\"老师\") 的返回值，并追问“默认值在什么情况下才被使用”。",
+          "source_quiz_id": "cfe22a37e025463a9a535a1be01e9a48",
+          "source_question_id": "bf5b8d91b549410485f5261ab10eecfb"
+        },
+        "3": {
+          "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是不了解 return 会提前结束函数，还是对 if 分支执行流程不清楚。",
+          "next_check": "验证是否知道 return 执行后函数立即结束、其后语句不执行。",
+          "question_suggestion": "出最小化题：def f(n): return 1; print(\"x\")，问调用 f(1) 时是否会打印 \"x\"；再扩展到 if 分支内 return 的场景。",
+          "source_quiz_id": "cfe22a37e025463a9a535a1be01e9a48",
+          "source_question_id": "b34c1bbb950d4d56bab8904544cb4348"
+        },
+        "1": {
+          "possible_misunderstanding": "原因不明：用户仅回答“不知道”，无法判断是完全没记住关键字，还是与其他语言（如 function）混淆。",
+          "next_check": "验证能否写出一个最简单的函数定义并说出所用关键字。",
+          "question_suggestion": "出补全代码题：____ add(a, b): return a + b，并附一个“写出定义求两数之和函数”的小任务，确认关键字 def 的拼写与位置。",
+          "source_quiz_id": "cfe22a37e025463a9a535a1be01e9a48",
+          "source_question_id": "60ea61838a6344b4b1bf89ab0516341c"
+        }
+      },
+      "trace": [
+        {
+          "agent": "quiz",
+          "tool": "sample_knowledge",
+          "arguments": {}
+        },
+        {
+          "agent": "quiz",
+          "tool": "read_question_history",
+          "arguments": {}
+        },
+        {
+          "agent": "quiz",
+          "tool_result": "sample_knowledge",
+          "content": "[{\"id\": 4, \"resource_id\": 1, \"name\": \"无返回值函数默认返回 None\", \"explanation\": \"函数若没有执行带值的 return，则默认返回 None。\", \"evidence\": \"没有执行带值 return 的函数默认返回 None。\", \"attempts\": 1, \"errors\": 1, \"streak\": 0, \"weight\": 5, \"last_practiced\": \"2026-11-21T11:51:38.137651+00:00\", \"practice_guidance\": {\"possible_misunderstanding\": \"原因不明：用户仅回答“不知道”，无法判断是不知道默认返回 None，还是误以为缺少 return 会报错。\", \"next_check\": \"验证是否知道“没有带值 return 的函数默认返回 None 且不报错”。\", \"question_suggestion\": \"出对比题：def f(): pass 与 def g(): return 1，分别问 f()、g() 的值，并加一个干扰项“会报错”，检验是否排除该误解。\", \"source_quiz_id\": \"cfe22a37e025463a9a535a1be01e9a48\", \"source_question_id\": \"3a1134d2034047caa7fc79243d6703a7\"}}, {\"id\": 2, \"resource_id\": 1, \"name\": \"print 与 return 的区别\", \"explanation\": \"print(x) 只是把值显示到屏幕，并不把值返回给调用者。\", \"evidence\": \"print(x) 将 x 显示到屏幕，不会把 x 返回给调用者。\", \"attempts\": 1, \"errors\": 1, \"streak\": 0, \"weight\": 5, \"last_practiced\": \"2026-11-21T11:51:38.137651+00:00\", \"practice_guidance\": {\"possible_misunderstanding\": \"原因不明：用户仅回答“不知道”，无法判断是把 print 当成了返回值，还是完全不理解函数返回值机制。\", \"next_check\": \"验证是否理解 print 只输出、不返回值：给出一个只含 print 的函数，问调用后变量得到什么。\", \"question_suggestion\": \"先用最基础的两步对比题：def f(x): print(x) 与 def g(x): return x，分别问 a=f(1)、b=g(1) 后 a、b 的值，再过渡到本题的双 print 场景。\", \"source_quiz_id\": \"cfe22a37e025463a9a535a1be01e9a48\", \"source_question_id\": \"f36e396df48e49608b531fd5c6bc8c27\"}}, {\"id\": 5, \"resource_id\": 1, \"name\": \"参数默认值\", \"explanation\": \"定义函数时可为参数指定默认值，调用时不传该参数则使用默认值。\", \"evidence\": \"def greet(name=\\\"同学\\\"): return \\\"你好，\\\" + name，其中 name 有默认值；不传入参数时使用默认值。\", \"attempts\": 1, \"errors\": 1, \"streak\": 0, \"weight\": 5, \"last_practiced\": \"2026-11-21T11:51:38.137651+00:00\", \"practice_guidance\": {\"possible_misunderstanding\": \"原因不明：用户仅回答“不知道”，无法判断是不清楚默认值何时生效，还是不清楚实参如何传给形参。\", \"next_check\": \"验证是否掌握“不传参用默认值、传参覆盖默认值”这一区分。\", \"question_suggestion\": \"出基础区分题：def greet(name=\\\"同学\\\") 下分别问 greet() 和 greet(\\\"老师\\\") 的返回值，并追问“默认值在什么情况下才被使用”。\", \"source_quiz_id\": \"cfe22a37e025463a9a535a1be01e9a48\", \"source_question_id\": \"bf5b8d91b549410485f5261ab10eecfb\"}}, {\"id\": 3, \"resource_id\": 1, \"name\": \"return 的作用与提前结束函数\", \"explanation\": \"return 把值交给调用者，并立即结束当前函数，其后的语句不再执行。\", \"evidence\": \"return x 将 x 交给调用者并立即结束当前函数，return 后的语句不会执行。\", \"attempts\": 1, \"errors\": 1, \"streak\": 0, \"weight\": 5, \"last_practiced\": \"2026-11-21T11:51:38.137651+00:00\", \"practice_guidance\": {\"possible_misunderstanding\": \"原因不明：用户仅回答“不知道”，无法判断是不了解 return 会提前结束函数，还是对 if 分支执行流程不清楚。\", \"next_check\": \"验证是否知道 return 执行后函数立即结束、其后语句不执行。\", \"question_suggestion\": \"出最小化题：def f(n): return 1; print(\\\"x\\\")，问调用 f(1) 时是否会打印 \\\"x\\\"；再扩展到 if 分支内 return 的场景。\", \"source_quiz_id\": \"cfe22a37e025463a9a535a1be01e9a48\", \"source_question_id\": \"b34c1bbb950d4d56bab8904544cb4348\"}}, {\"id\": 1, \"resource_id\": 1, \"name\": \"def 定义函数\", \"explanation\": \"Python 中使用 def 关键字定义函数，函数可接收参数并返回结果。\", \"evidence\": \"函数使用 def 定义。参数接收调用者传入的数据，例如 def add(a, b): return a + b。\", \"attempts\": 1, \"errors\": 1, \"streak\": 0, \"weight\": 5, \"last_practiced\": \"2026-11-21T11:51:38.137651+00:00\", \"practice_guidance\": {\"possible_misunderstanding\": \"原因不明：用户仅回答“不知道”，无法判断是完全没记住关键字，还是与其他语言（如 function）混淆。\", \"next_check\": \"验证能否写出一个最简单的函数定义并说出所用关键字。\", \"question_suggestion\": \"出补全代码题：____ add(a, b): return a + b，并附一个“写出定义求两数之和函数”的小任务，确认关键字 def 的拼写与位置。\", \"source_quiz_id\": \"cfe22a37e025463a9a535a1be01e9a48\", \"source_question_id\": \"60ea61838a6344b4b1bf89ab0516341c\"}}]"
+        },
+        {
+          "agent": "quiz",
+          "tool_result": "read_question_history",
+          "content": "[{\"knowledge_id\": 2, \"prompt\": \"下面这段代码执行后，屏幕上会显示什么？\\n\\ndef show(x):\\n    print(x)\\n\\nresult = show(42)\\nprint(result)\"}, {\"knowledge_id\": 5, \"prompt\": \"定义 def greet(name=\\\"同学\\\"): return \\\"你好，\\\" + name 之后，下面哪种调用会得到 \\\"你好，老师\\\"？\"}, {\"knowledge_id\": 3, \"prompt\": \"下面函数被调用 check(5) 时，输出结果是什么？\\n\\ndef check(n):\\n    if n > 0:\\n        return \\\"正数\\\"\\n    print(\\\"检查结束\\\")\\n    return \\\"非正数\\\"\"}, {\"knowledge_id\": 1, \"prompt\": \"在 Python 中定义函数使用的关键字是 ____。\"}, {\"knowledge_id\": 4, \"prompt\": \"执行下面的代码后，变量 v 的值是什么？\\n\\ndef log(msg):\\n    print(msg)\\n\\nv = log(\\\"hi\\\")\"}]"
+        },
+        {
+          "agent": "quiz",
+          "tool": "QuizDraft",
+          "arguments": {
+            "questions": [
+              {
+                "knowledge_id": 4,
+                "kind": "choice",
+                "prompt": "阅读下面两个函数：\n\ndef f():\n    pass\n\ndef g():\n    return 1\n\n分别执行 a = f() 和 b = g()，下列说法正确的是？",
+                "options": [
+                  "a 是 None，b 是 1，两次调用都不会报错",
+                  "a 是 None，b 是 1，但调用 f() 会报错",
+                  "a 是 0，b 是 1",
+                  "f() 没有返回值，所以 a = f() 这一行会抛出异常"
+                ],
+                "answer": "A",
+                "explanation": "没有执行带值 return 的函数默认返回 None，且不会报错；g 中有 return 1，所以 b 为 1。",
+                "adaptation": "针对上轮“不知道”无法区分是否误以为缺少 return 会报错，本题用 f()（pass）与 g()（return 1）对比，并设置“会报错”干扰项，验证是否排除该误解。"
+              },
+              {
+                "knowledge_id": 2,
+                "kind": "choice",
+                "prompt": "下面代码运行后，屏幕上显示的内容依次是什么？\n\ndef f(x):\n    print(x)\n\ndef g(x):\n    return x\n\na = f(1)\nb = g(1)\nprint(a, b)",
+                "options": [
+                  "1 然后 1 1",
+                  "1 然后 None 1",
+                  "1 1 然后 None",
+                  "只显示 1 1"
+                ],
+                "answer": "B",
+                "explanation": "f 中只有 print(x)，会把 1 显示到屏幕但不返回值，所以 a 为 None；g 用 return 把 1 交给调用者，b 为 1。最后 print(a, b) 显示 None 1。",
+                "adaptation": "按建议先用最基础的两步对比（只 print 的函数 vs 只 return 的函数），再问调用后变量得到什么，验证是否理解 print 只输出、不返回值。"
+              },
+              {
+                "knowledge_id": 5,
+                "kind": "choice",
+                "prompt": "已知：\n\ndef greet(name=\"同学\"):\n    return \"你好，\" + name\n\n下面哪一组结果完全正确？",
+                "options": [
+                  "greet() 返回 \"你好，同学\"；greet(\"老师\") 返回 \"你好，老师\"",
+                  "greet() 会报错，因为缺少参数；greet(\"老师\") 返回 \"你好，老师\"",
+                  "greet() 返回 \"你好，\"；greet(\"老师\") 返回 \"你好，同学\"",
+                  "greet() 返回 \"你好，同学\"；greet(\"老师\") 仍返回 \"你好，同学\""
+                ],
+                "answer": "A",
+                "explanation": "定义时给 name 指定了默认值 \"同学\"，调用时不传该参数就使用默认值；传入 \"老师\" 时实参覆盖默认值。",
+                "adaptation": "按建议出“不传参用默认值、传参覆盖默认值”的区分题，并加入“缺少参数会报错”“传参不覆盖默认值”两个干扰项，验证默认值何时生效。"
+              },
+              {
+                "knowledge_id": 3,
+                "kind": "choice",
+                "prompt": "执行下面的代码，屏幕上会显示什么？\n\ndef f(n):\n    return 1\n    print(\"x\")\n\nprint(f(1))",
+                "options": [
+                  "先显示 x，再显示 1",
+                  "只显示 1，不会显示 x",
+                  "只显示 x",
+                  "什么也不显示"
+                ],
+                "answer": "B",
+                "explanation": "return 1 把值交给调用者并立即结束函数，其后的 print(\"x\") 不会执行；外层 print 显示返回值 1。",
+                "adaptation": "按建议出最小化题（return 后紧跟 print），验证是否知道 return 执行后函数立即结束、其后语句不执行。"
+              },
+              {
+                "knowledge_id": 1,
+                "kind": "blank",
+                "prompt": "补全下面的函数定义，使其能返回两个数之和：\n\n____ add(a, b):\n    return a + b",
+                "answer": "def",
+                "explanation": "Python 使用 def 关键字定义函数，参数接收调用者传入的数据，例如 def add(a, b): return a + b。",
+                "adaptation": "按建议出补全代码题，确认关键字 def 的拼写与位置，排除与 function 等关键字混淆。"
+              }
+            ]
+          }
+        },
+        {
+          "agent": "quiz",
+          "tool_result": "QuizDraft",
+          "content": "Returning structured response: questions=[Question(knowledge_id=4, kind='choice', prompt='阅读下面两个函数：\\n\\ndef f():\\n    pass\\n\\ndef g():\\n    return 1\\n\\n分别执行 a = f() 和 b = g()，下列说法正确的是？', options=['a 是 None，b 是 1，两次调用都不会报错', 'a 是 None，b 是 1，但调用 f() 会报错', 'a 是 0，b 是 1', 'f() 没有返回值，所以 a = f() 这一行会抛出异常'], answer='A', explanation='没有执行带值 return 的函数默认返回 None，且不会报错；g 中有 return 1，所以 b 为 1。', adaptation='针对上轮“不知道”无法区分是否误以为缺少 return 会报错，本题用 f()（pass）与 g()（return 1）对比，并设置“会报错”干扰项，验证是否排除该误解。'), Question(knowledge_id=2, kind='choice', prompt='下面代码运行后，屏幕上显示的内容依次是什么？\\n\\ndef f(x):\\n    print(x)\\n\\ndef g(x):\\n    return x\\n\\na = f(1)\\nb = g(1)\\nprint(a, b)', options=['1 然后 1 1', '1 然后 None 1', '1 1 然后 None', '只显示 1 1'], answer='B', explanation='f 中只有 print(x)，会把 1 显示到屏幕但不返回值，所以 a 为 None；g 用 return 把 1 交给调用者，b 为 1。最后 print(a, b) 显示 None 1。', adaptation='按建议先用最基础的两步对比（只 print 的函数 vs 只 return 的函数），再问调用后变量得到什么，验证是否理解 print 只输出、不返回值。'), Question(knowledge_id=5, kind='choice', prompt='已知：\\n\\ndef greet(name=\"同学\"):\\n    return \"你好，\" + name\\n\\n下面哪一组结果完全正确？', options=['greet() 返回 \"你好，同学\"；greet(\"老师\") 返回 \"你好，老师\"', 'greet() 会报错，因为缺少参数；greet(\"老师\") 返回 \"你好，老师\"', 'greet() 返回 \"你好，\"；greet(\"老师\") 返回 \"你好，同学\"', 'greet() 返回 \"你好，同学\"；greet(\"老师\") 仍返回 \"你好，同学\"'], answer='A', explanation='定义时给 name 指定了默认值 \"同学\"，调用时不传该参数就使用默认值；传入 \"老师\" 时实参覆盖默认值。', adaptation='按建议出“不传参用默认值、传参覆盖默认值”的区分题，并加入“缺少参数会报错”“传参不覆盖默认值”两个干扰项，验证默认值何时生效。'), Question(knowledge_id=3, kind='choice', prompt='执行下面的代码，屏幕上会显示什么？\\n\\ndef f(n):\\n    return 1\\n    print(\"x\")\\n\\nprint(f(1))', options=['先显示 x，再显示 1', '只显示 1，不会显示 x', '只显示 x', '什么也不显示'], answer='B', explanation='return 1 把值交给调用者并立即结束函数，其后的 print(\"x\") 不会执行；外层 print 显示返回值 1。', adaptation='按建议出最小化题（return 后紧跟 print），验证是否知道 return 执行后函数立即结束、其后语句不执行。'), Question(knowledge_id=1, kind='blank', prompt='补全下面的函数定义，使其能返回两个数之和：\\n\\n____ add(a, b):\\n    return a + b', options=[], answer='def', explanation='Python 使用 def 关键字定义函数，参数接收调用者传入的数据，例如 def add(a, b): return a + b。', adaptation='按建议出补全代码题，确认关键字 def 的拼写与位置，排除与 function 等关键字混淆。')]"
+        },
+        {
+          "agent": "assessment",
+          "tool": "read_submission",
+          "arguments": {}
+        },
+        {
+          "agent": "assessment",
+          "tool_result": "read_submission",
+          "content": "{\"questions\": [{\"knowledge_id\": 4, \"kind\": \"choice\", \"prompt\": \"阅读下面两个函数：\\n\\ndef f():\\n    pass\\n\\ndef g():\\n    return 1\\n\\n分别执行 a = f() 和 b = g()，下列说法正确的是？\", \"options\": [\"a 是 None，b 是 1，两次调用都不会报错\", \"a 是 None，b 是 1，但调用 f() 会报错\", \"a 是 0，b 是 1\", \"f() 没有返回值，所以 a = f() 这一行会抛出异常\"], \"answer\": \"A\", \"explanation\": \"没有执行带值 return 的函数默认返回 None，且不会报错；g 中有 return 1，所以 b 为 1。\", \"adaptation\": \"针对上轮“不知道”无法区分是否误以为缺少 return 会报错，本题用 f()（pass）与 g()（return 1）对比，并设置“会报错”干扰项，验证是否排除该误解。\", \"id\": \"c9819835ce8d42d49bfb3cb09327e9bf\"}, {\"knowledge_id\": 2, \"kind\": \"choice\", \"prompt\": \"下面代码运行后，屏幕上显示的内容依次是什么？\\n\\ndef f(x):\\n    print(x)\\n\\ndef g(x):\\n    return x\\n\\na = f(1)\\nb = g(1)\\nprint(a, b)\", \"options\": [\"1 然后 1 1\", \"1 然后 None 1\", \"1 1 然后 None\", \"只显示 1 1\"], \"answer\": \"B\", \"explanation\": \"f 中只有 print(x)，会把 1 显示到屏幕但不返回值，所以 a 为 None；g 用 return 把 1 交给调用者，b 为 1。最后 print(a, b) 显示 None 1。\", \"adaptation\": \"按建议先用最基础的两步对比（只 print 的函数 vs 只 return 的函数），再问调用后变量得到什么，验证是否理解 print 只输出、不返回值。\", \"id\": \"afaa78c235274bfc88a6acee6d72585b\"}, {\"knowledge_id\": 5, \"kind\": \"choice\", \"prompt\": \"已知：\\n\\ndef greet(name=\\\"同学\\\"):\\n    return \\\"你好，\\\" + name\\n\\n下面哪一组结果完全正确？\", \"options\": [\"greet() 返回 \\\"你好，同学\\\"；greet(\\\"老师\\\") 返回 \\\"你好，老师\\\"\", \"greet() 会报错，因为缺少参数；greet(\\\"老师\\\") 返回 \\\"你好，老师\\\"\", \"greet() 返回 \\\"你好，\\\"；greet(\\\"老师\\\") 返回 \\\"你好，同学\\\"\", \"greet() 返回 \\\"你好，同学\\\"；greet(\\\"老师\\\") 仍返回 \\\"你好，同学\\\"\"], \"answer\": \"A\", \"explanation\": \"定义时给 name 指定了默认值 \\\"同学\\\"，调用时不传该参数就使用默认值；传入 \\\"老师\\\" 时实参覆盖默认值。\", \"adaptation\": \"按建议出“不传参用默认值、传参覆盖默认值”的区分题，并加入“缺少参数会报错”“传参不覆盖默认值”两个干扰项，验证默认值何时生效。\", \"id\": \"da441aeff516425c8e34a6122c0d818e\"}, {\"knowledge_id\": 3, \"kind\": \"choice\", \"prompt\": \"执行下面的代码，屏幕上会显示什么？\\n\\ndef f(n):\\n    return 1\\n    print(\\\"x\\\")\\n\\nprint(f(1))\", \"options\": [\"先显示 x，再显示 1\", \"只显示 1，不会显示 x\", \"只显示 x\", \"什么也不显示\"], \"answer\": \"B\", \"explanation\": \"return 1 把值交给调用者并立即结束函数，其后的 print(\\\"x\\\") 不会执行；外层 print 显示返回值 1。\", \"adaptation\": \"按建议出最小化题（return 后紧跟 print），验证是否知道 return 执行后函数立即结束、其后语句不执行。\", \"id\": \"9da79424d3584d7ebb1a1cefa25d3401\"}, {\"knowledge_id\": 1, \"kind\": \"blank\", \"prompt\": \"补全下面的函数定义，使其能返回两个数之和：\\n\\n____ add(a, b):\\n    return a + b\", \"options\": [], \"answer\": \"def\", \"explanation\": \"Python 使用 def 关键字定义函数，参数接收调用者传入的数据，例如 def add(a, b): return a + b。\", \"adaptation\": \"按建议出补全代码题，确认关键字 def 的拼写与位置，排除与 function 等关键字混淆。\", \"id\": \"4f12e9401b92455f8ac34567d9fec7e8\"}], \"answers\": {\"c9819835ce8d42d49bfb3cb09327e9bf\": \"A\", \"afaa78c235274bfc88a6acee6d72585b\": \"B\", \"da441aeff516425c8e34a6122c0d818e\": \"A\", \"9da79424d3584d7ebb1a1cefa25d3401\": \"B\", \"4f12e9401b92455f8ac34567d9fec7e8\": \"def\"}, \"knowledge\": [{\"id\": 1, \"resource_id\": 1, \"name\": \"def 定义函数\", \"explanation\": \"Python 中使用 def 关键字定义函数，函数可接收参数并返回结果。\", \"evidence\": \"函数使用 def 定义。参数接收调用者传入的数据，例如 def add(a, b): return a + b。\", \"attempts\": 1, \"errors\": 1, \"streak\": 0, \"weight\": 5, \"last_practiced\": \"2026-11-21T11:51:38.137651+00:00\", \"practice_guidance\": {\"possible_misunderstanding\": \"原因不明：用户仅回答“不知道”，无法判断是完全没记住关键字，还是与其他语言（如 function）混淆。\", \"next_check\": \"验证能否写出一个最简单的函数定义并说出所用关键字。\", \"question_suggestion\": \"出补全代码题：____ add(a, b): return a + b，并附一个“写出定义求两数之和函数”的小任务，确认关键字 def 的拼写与位置。\", \"source_quiz_id\": \"cfe22a37e025463a9a535a1be01e9a48\", \"source_question_id\": \"60ea61838a6344b4b1bf89ab0516341c\"}}, {\"id\": 2, \"resource_id\": 1, \"name\": \"print 与 return 的区别\", \"explanation\": \"print(x) 只是把值显示到屏幕，并不把值返回给调用者。\", \"evidence\": \"print(x) 将 x 显示到屏幕，不会把 x 返回给调用者。\", \"attempts\": 1, \"errors\": 1, \"streak\": 0, \"weight\": 5, \"last_practiced\": \"2026-11-21T11:51:38.137651+00:00\", \"practice_guidance\": {\"possible_misunderstanding\": \"原因不明：用户仅回答“不知道”，无法判断是把 print 当成了返回值，还是完全不理解函数返回值机制。\", \"next_check\": \"验证是否理解 print 只输出、不返回值：给出一个只含 print 的函数，问调用后变量得到什么。\", \"question_suggestion\": \"先用最基础的两步对比题：def f(x): print(x) 与 def g(x): return x，分别问 a=f(1)、b=g(1) 后 a、b 的值，再过渡到本题的双 print 场景。\", \"source_quiz_id\": \"cfe22a37e025463a9a535a1be01e9a48\", \"source_question_id\": \"f36e396df48e49608b531fd5c6bc8c27\"}}, {\"id\": 3, \"resource_id\": 1, \"name\": \"return 的作用与提前结束函数\", \"explanation\": \"return 把值交给调用者，并立即结束当前函数，其后的语句不再执行。\", \"evidence\": \"return x 将 x 交给调用者并立即结束当前函数，return 后的语句不会执行。\", \"attempts\": 1, \"errors\": 1, \"streak\": 0, \"weight\": 5, \"last_practiced\": \"2026-11-21T11:51:38.137651+00:00\", \"practice_guidance\": {\"possible_misunderstanding\": \"原因不明：用户仅回答“不知道”，无法判断是不了解 return 会提前结束函数，还是对 if 分支执行流程不清楚。\", \"next_check\": \"验证是否知道 return 执行后函数立即结束、其后语句不执行。\", \"question_suggestion\": \"出最小化题：def f(n): return 1; print(\\\"x\\\")，问调用 f(1) 时是否会打印 \\\"x\\\"；再扩展到 if 分支内 return 的场景。\", \"source_quiz_id\": \"cfe22a37e025463a9a535a1be01e9a48\", \"source_question_id\": \"b34c1bbb950d4d56bab8904544cb4348\"}}, {\"id\": 4, \"resource_id\": 1, \"name\": \"无返回值函数默认返回 None\", \"explanation\": \"函数若没有执行带值的 return，则默认返回 None。\", \"evidence\": \"没有执行带值 return 的函数默认返回 None。\", \"attempts\": 1, \"errors\": 1, \"streak\": 0, \"weight\": 5, \"last_practiced\": \"2026-11-21T11:51:38.137651+00:00\", \"practice_guidance\": {\"possible_misunderstanding\": \"原因不明：用户仅回答“不知道”，无法判断是不知道默认返回 None，还是误以为缺少 return 会报错。\", \"next_check\": \"验证是否知道“没有带值 return 的函数默认返回 None 且不报错”。\", \"question_suggestion\": \"出对比题：def f(): pass 与 def g(): return 1，分别问 f()、g() 的值，并加一个干扰项“会报错”，检验是否排除该误解。\", \"source_quiz_id\": \"cfe22a37e025463a9a535a1be01e9a48\", \"source_question_id\": \"3a1134d2034047caa7fc79243d6703a7\"}}, {\"id\": 5, \"resource_id\": 1, \"name\": \"参数默认值\", \"explanation\": \"定义函数时可为参数指定默认值，调用时不传该参数则使用默认值。\", \"evidence\": \"def greet(name=\\\"同学\\\"): return \\\"你好，\\\" + name，其中 name 有默认值；不传入参数时使用默认值。\", \"attempts\": 1, \"errors\": 1, \"streak\": 0, \"weight\": 5, \"last_practiced\": \"2026-11-21T11:51:38.137651+00:00\", \"practice_guidance\": {\"possible_misunderstanding\": \"原因不明：用户仅回答“不知道”，无法判断是不清楚默认值何时生效，还是不清楚实参如何传给形参。\", \"next_check\": \"验证是否掌握“不传参用默认值、传参覆盖默认值”这一区分。\", \"question_suggestion\": \"出基础区分题：def greet(name=\\\"同学\\\") 下分别问 greet() 和 greet(\\\"老师\\\") 的返回值，并追问“默认值在什么情况下才被使用”。\", \"source_quiz_id\": \"cfe22a37e025463a9a535a1be01e9a48\", \"source_question_id\": \"bf5b8d91b549410485f5261ab10eecfb\"}}]}"
+        },
+        {
+          "agent": "assessment",
+          "tool": "Report",
+          "arguments": {
+            "grades": [
+              {
+                "question_id": "c9819835ce8d42d49bfb3cb09327e9bf",
+                "correct": true,
+                "feedback": "正确。f() 只有 pass，没有执行带值 return，默认返回 None 且不报错；g() 返回 1，所以 a 为 None、b 为 1，选 A。",
+                "possible_misunderstanding": "",
+                "next_check": "",
+                "question_suggestion": ""
+              },
+              {
+                "question_id": "afaa78c235274bfc88a6acee6d72585b",
+                "correct": true,
+                "feedback": "正确。f(1) 中 print(x) 只把 1 显示到屏幕、不返回值，a 为 None；g(1) 用 return 把 1 交给调用者，b 为 1；最后 print(a, b) 显示 None 1，选 B。",
+                "possible_misunderstanding": "",
+                "next_check": "",
+                "question_suggestion": ""
+              },
+              {
+                "question_id": "da441aeff516425c8e34a6122c0d818e",
+                "correct": true,
+                "feedback": "正确。name 有默认值 \"同学\"，greet() 不传参时用默认值返回 \"你好，同学\"；greet(\"老师\") 传入实参覆盖默认值，返回 \"你好，老师\"，选 A。",
+                "possible_misunderstanding": "",
+                "next_check": "",
+                "question_suggestion": ""
+              },
+              {
+                "question_id": "9da79424d3584d7ebb1a1cefa25d3401",
+                "correct": true,
+                "feedback": "正确。return 1 执行后函数立即结束，其后的 print(\"x\") 不会执行；外层 print 显示返回值 1，所以只显示 1，选 B。",
+                "possible_misunderstanding": "",
+                "next_check": "",
+                "question_suggestion": ""
+              },
+              {
+                "question_id": "4f12e9401b92455f8ac34567d9fec7e8",
+                "correct": true,
+                "feedback": "正确。Python 用 def 关键字定义函数，填 def 后即为 def add(a, b): return a + b。",
+                "possible_misunderstanding": "",
+                "next_check": "",
+                "question_suggestion": ""
+              }
+            ],
+            "summary": "本轮 5 题全部答对（4 道选择题 + 1 道填空题），覆盖 def 定义函数、无返回值默认返回 None、print 与 return 的区别、return 提前结束函数、参数默认值五个知识点。此前“不知道”的缺口本轮已全部消除，说明对函数定义与返回值机制的基本区分已经建立。",
+            "advice": "下一步可做小幅进阶巩固：1) 写一个含 if 分支、在不同分支 return 的函数，判断哪条语句会被执行；2) 练习带多个默认参数、以及调用时用关键字传参（如 greet(name=\\\"老师\\\")）；3) 手写 def 定义并调用一个函数，观察 print 与 return 在输出上的差别。"
+          }
+        },
+        {
+          "agent": "assessment",
+          "tool_result": "Report",
+          "content": "Returning structured response: grades=[Grade(question_id='c9819835ce8d42d49bfb3cb09327e9bf', correct=True, feedback='正确。f() 只有 pass，没有执行带值 return，默认返回 None 且不报错；g() 返回 1，所以 a 为 None、b 为 1，选 A。', possible_misunderstanding='', next_check='', question_suggestion=''), Grade(question_id='afaa78c235274bfc88a6acee6d72585b', correct=True, feedback='正确。f(1) 中 print(x) 只把 1 显示到屏幕、不返回值，a 为 None；g(1) 用 return 把 1 交给调用者，b 为 1；最后 print(a, b) 显示 None 1，选 B。', possible_misunderstanding='', next_check='', question_suggestion=''), Grade(question_id='da441aeff516425c8e34a6122c0d818e', correct=True, feedback='正确。name 有默认值 \"同学\"，greet() 不传参时用默认值返回 \"你好，同学\"；greet(\"老师\") 传入实参覆盖默认值，返回 \"你好，老师\"，选 A。', possible_misunderstanding='', next_check='', question_suggestion=''), Grade(question_id='9da79424d3584d7ebb1a1cefa25d3401', correct=True, feedback='正确。return 1 执行后函数立即结束，其后的 print(\"x\") 不会执行；外层 print 显示返回值 1，所以只显示 1，选 B。', possible_misunderstanding='', next_check='', question_suggestion=''), Grade(question_id='4f12e9401b92455f8ac34567d9fec7e8', correct=True, feedback='正确。Python 用 def 关键字定义函数，填 def 后即为 def add(a, b): return a + b。', possible_misunderstanding='', next_check='', question_suggestion='')] summary='本轮 5 题全部答对（4 道选择题 + 1 道填空题），覆盖 def 定义函数、无返回值默认返回 None、print 与 return 的区别、return 提前结束函数、参数默认值五个知识点。此前“不知道”的缺口本轮已全部消除，说明对函数定义与返回值机制的基本区分已经建立。' advice='下一步可做小幅进阶巩固：1) 写一个含 if 分支、在不同分支 return 的函数，判断哪条语句会被执行；2) 练习带多个默认参数、以及调用时用关键字传参（如 greet(name=\\\\\"老师\\\\\")）；3) 手写 def 定义并调用一个函数，观察 print 与 return 在输出上的差别。'"
+        }
+      ],
+      "answers": {
+        "c9819835ce8d42d49bfb3cb09327e9bf": "A",
+        "afaa78c235274bfc88a6acee6d72585b": "B",
+        "da441aeff516425c8e34a6122c0d818e": "A",
+        "9da79424d3584d7ebb1a1cefa25d3401": "B",
+        "4f12e9401b92455f8ac34567d9fec7e8": "def"
+      },
+      "report": {
+        "grades": [
+          {
+            "question_id": "c9819835ce8d42d49bfb3cb09327e9bf",
+            "correct": true,
+            "feedback": "正确。f() 只有 pass，没有执行带值 return，默认返回 None 且不报错；g() 返回 1，所以 a 为 None、b 为 1，选 A。",
+            "possible_misunderstanding": "",
+            "next_check": "",
+            "question_suggestion": "",
+            "guidance": null
+          },
+          {
+            "question_id": "afaa78c235274bfc88a6acee6d72585b",
+            "correct": true,
+            "feedback": "正确。f(1) 中 print(x) 只把 1 显示到屏幕、不返回值，a 为 None；g(1) 用 return 把 1 交给调用者，b 为 1；最后 print(a, b) 显示 None 1，选 B。",
+            "possible_misunderstanding": "",
+            "next_check": "",
+            "question_suggestion": "",
+            "guidance": null
+          },
+          {
+            "question_id": "da441aeff516425c8e34a6122c0d818e",
+            "correct": true,
+            "feedback": "正确。name 有默认值 \"同学\"，greet() 不传参时用默认值返回 \"你好，同学\"；greet(\"老师\") 传入实参覆盖默认值，返回 \"你好，老师\"，选 A。",
+            "possible_misunderstanding": "",
+            "next_check": "",
+            "question_suggestion": "",
+            "guidance": null
+          },
+          {
+            "question_id": "9da79424d3584d7ebb1a1cefa25d3401",
+            "correct": true,
+            "feedback": "正确。return 1 执行后函数立即结束，其后的 print(\"x\") 不会执行；外层 print 显示返回值 1，所以只显示 1，选 B。",
+            "possible_misunderstanding": "",
+            "next_check": "",
+            "question_suggestion": "",
+            "guidance": null
+          },
+          {
+            "question_id": "4f12e9401b92455f8ac34567d9fec7e8",
+            "correct": true,
+            "feedback": "正确。Python 用 def 关键字定义函数，填 def 后即为 def add(a, b): return a + b。",
+            "possible_misunderstanding": "",
+            "next_check": "",
+            "question_suggestion": "",
+            "guidance": null
+          }
+        ],
+        "summary": "本轮 5 题全部答对（4 道选择题 + 1 道填空题），覆盖 def 定义函数、无返回值默认返回 None、print 与 return 的区别、return 提前结束函数、参数默认值五个知识点。此前“不知道”的缺口本轮已全部消除，说明对函数定义与返回值机制的基本区分已经建立。",
+        "advice": "下一步可做小幅进阶巩固：1) 写一个含 if 分支、在不同分支 return 的函数，判断哪条语句会被执行；2) 练习带多个默认参数、以及调用时用关键字传参（如 greet(name=\\\"老师\\\")）；3) 手写 def 定义并调用一个函数，观察 print 与 return 在输出上的差别。"
+      },
+      "correct_count": 5
+    }
+  ],
+  "knowledge_after": [
+    {
+      "id": 1,
+      "resource_id": 1,
+      "name": "def 定义函数",
+      "explanation": "Python 中使用 def 关键字定义函数，函数可接收参数并返回结果。",
+      "evidence": "函数使用 def 定义。参数接收调用者传入的数据，例如 def add(a, b): return a + b。",
+      "attempts": 2,
+      "errors": 1,
+      "streak": 1,
+      "weight": 5,
+      "last_practiced": "2026-11-21T11:51:48.237451+00:00",
+      "practice_guidance": null
+    },
+    {
+      "id": 2,
+      "resource_id": 1,
+      "name": "print 与 return 的区别",
+      "explanation": "print(x) 只是把值显示到屏幕，并不把值返回给调用者。",
+      "evidence": "print(x) 将 x 显示到屏幕，不会把 x 返回给调用者。",
+      "attempts": 2,
+      "errors": 1,
+      "streak": 1,
+      "weight": 5,
+      "last_practiced": "2026-11-21T11:51:48.237451+00:00",
+      "practice_guidance": null
+    },
+    {
+      "id": 3,
+      "resource_id": 1,
+      "name": "return 的作用与提前结束函数",
+      "explanation": "return 把值交给调用者，并立即结束当前函数，其后的语句不再执行。",
+      "evidence": "return x 将 x 交给调用者并立即结束当前函数，return 后的语句不会执行。",
+      "attempts": 2,
+      "errors": 1,
+      "streak": 1,
+      "weight": 5,
+      "last_practiced": "2026-11-21T11:51:48.237451+00:00",
+      "practice_guidance": null
+    },
+    {
+      "id": 4,
+      "resource_id": 1,
+      "name": "无返回值函数默认返回 None",
+      "explanation": "函数若没有执行带值的 return，则默认返回 None。",
+      "evidence": "没有执行带值 return 的函数默认返回 None。",
+      "attempts": 2,
+      "errors": 1,
+      "streak": 1,
+      "weight": 5,
+      "last_practiced": "2026-11-21T11:51:48.237451+00:00",
+      "practice_guidance": null
+    },
+    {
+      "id": 5,
+      "resource_id": 1,
+      "name": "参数默认值",
+      "explanation": "定义函数时可为参数指定默认值，调用时不传该参数则使用默认值。",
+      "evidence": "def greet(name=\"同学\"): return \"你好，\" + name，其中 name 有默认值；不传入参数时使用默认值。",
+      "attempts": 2,
+      "errors": 1,
+      "streak": 1,
+      "weight": 5,
+      "last_practiced": "2026-11-21T11:51:48.237451+00:00",
+      "practice_guidance": null
+    }
+  ],
+  "seconds": 23.61
+}
