@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from app.agents.llm import LLMError
+from app.agents.onboarding.external_errors import ExternalRetrievalError
 from app.config import get_llm_provider
 from app.schemas.onboarding import (
     ClarifyRequest,
@@ -24,7 +25,7 @@ def start_onboarding(request: StartRequest):
     """接收用户的学习目标；信息不够时返回追问问题，足够时直接返回推荐资源。"""
     try:
         return _service().start(request.goal)
-    except LLMError as error:
+    except (LLMError, ExternalRetrievalError) as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
 
 
@@ -35,7 +36,7 @@ def clarify_onboarding(request: ClarifyRequest):
         return _service().clarify(request.session_id, request.answers)
     except OnboardingError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
-    except LLMError as error:
+    except (LLMError, ExternalRetrievalError) as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
 
 
@@ -46,5 +47,5 @@ def select_onboarding(request: SelectRequest):
         return _service().select(request.session_id, request.option_ids)
     except OnboardingError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
-    except LLMError as error:
+    except (LLMError, ExternalRetrievalError) as error:
         raise HTTPException(status_code=502, detail=str(error)) from error

@@ -1,14 +1,16 @@
 """检索工具：
 
 - search_user_context: 仍是模拟实现，未来应查询用户画像 / 历史学习记录（数据库或向量检索）。
-- search_external_resources: 默认模拟实现；设置 EXTERNAL_RETRIEVAL_PROVIDER=apify_xhs 后，
-  会调用 Apify 的小红书 (rednote) 爬虫获取真实笔记，并优先查本地缓存（resources 表）再决定
-  是否真的花钱调用（见 resource_cache.py）。
+- search_external_resources: 默认模拟实现；通过 EXTERNAL_RETRIEVAL_PROVIDER（逗号分隔，可同时
+  启用多个）接入真实渠道：
+    - apify_xhs：Apify 小红书 (rednote) 爬虫，按量计费
+    - youtube：YouTube Data API，免费配额（按次数限额，不是金钱）
+  两个真实渠道都优先查本地缓存（resources 表）再决定是否真的调用外部接口，见 resource_cache.py。
 
 两者的输出结构（UserContextSnippet / ExternalResource）保持不变，
 所以替换/新增真实实现时，上层的 agent 和 service 不需要修改。
 """
-from app.config import get_external_retrieval_provider
+from app.config import get_external_retrieval_providers
 from app.schemas.onboarding import ExternalResource, UserContextSnippet
 
 # 模拟的"用户历史/画像"数据，代替未来的数据库查询。
@@ -34,13 +36,29 @@ def search_user_context(query: str) -> list[UserContextSnippet]:
 
 
 def search_external_resources(query: str) -> list[ExternalResource]:
-    """按 EXTERNAL_RETRIEVAL_PROVIDER 选择实现：mock（默认）或 apify_xhs（真实、按量计费）。"""
-    provider = get_external_retrieval_provider()
-    if provider == "apify_xhs":
-        from app.agents.onboarding.resource_cache import search_xiaohongshu_cached
+    """按 EXTERNAL_RETRIEVAL_PROVIDER 分发，可以逗号分隔同时启用多个真实渠道，结果会合并返回。
+    默认（或显式设置为 mock）时只走离线模拟实现。"""
+    providers = get_external_retrieval_providers()
+    if providers == ["mock"]:
+        return _search_mock(query)
 
-        return search_xiaohongshu_cached(query)
-    return _search_mock(query)
+    results: list[ExternalResource] = []
+    for provider in providers:
+        if provider == "mock":
+            results.extend(_search_mock(query))
+        elif provider == "apify_xhs":
+            from app.agents.onboarding import apify_xhs
+            from app.agents.onboarding.resource_cache import search_with_cache
+
+            results.extend(search_with_cache("xiaohongshu", query, apify_xhs.fetch))
+        elif provider == "youtube":
+            from app.agents.onboarding import youtube
+            from app.agents.onboarding.resource_cache import search_with_cache
+
+            results.extend(search_with_cache("youtube", query, youtube.fetch))
+        else:
+            raise ValueError(f"未知的 EXTERNAL_RETRIEVAL_PROVIDER: {provider!r}")
+    return results
 
 
 def _search_mock(query: str) -> list[ExternalResource]:
