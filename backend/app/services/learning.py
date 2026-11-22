@@ -161,8 +161,64 @@ def get_quiz(quiz_id: str, public: bool = True) -> dict:
             q.pop("explanation", None)
             q.pop("adaptation", None)
         state.pop("guidance_used", None)
+        state.pop("history_used", None)
         state.pop("trace", None)  # Tool results contain the generated answer key.
     return state
+
+
+def learning_histories(
+    resource_id: int, knowledge_ids: set[int], exclude_quiz_id: str | None = None
+) -> dict[int, dict]:
+    """复用轮次记录构建只读经历；无 graded_at 的旧记录仅以创建时间近似排序。"""
+    histories = {
+        kid: {"knowledge_id": kid, "recent_attempts": []} for kid in knowledge_ids
+    }
+    with get_connection() as db:
+        rows = db.execute(
+            "SELECT id,state,created_at FROM learning_quizzes WHERE resource_id=?",
+            (resource_id,),
+        ).fetchall()
+    records = [
+        (json.loads(row["state"]), row["created_at"])
+        for row in rows
+        if row["id"] != exclude_quiz_id
+    ]
+    records.sort(
+        key=lambda item: (item[0].get("graded_at") or item[1], item[0]["id"]),
+        reverse=True,
+    )
+    for state, created_at in records:
+        if state["status"] != "graded":
+            continue
+        grades = {g["question_id"]: g for g in state["report"]["grades"]}
+        for question in state["questions"]:
+            kid = question["knowledge_id"]
+            if kid not in histories or len(histories[kid]["recent_attempts"]) >= 5:
+                continue
+            grade = grades[question["id"]]
+            histories[kid]["recent_attempts"].append(
+                {
+                    "quiz_id": state["id"],
+                    "question_id": question["id"],
+                    "graded_at": state.get("graded_at"),
+                    "created_at": created_at,
+                    "time_basis": "graded_at"
+                    if state.get("graded_at")
+                    else "created_at_approximation",
+                    "question": question["prompt"],
+                    "options": question.get("options", []),
+                    "reference_answer": question["answer"],
+                    "user_answer": state["answers"][question["id"]],
+                    "correct": grade["correct"],
+                    "feedback": grade["feedback"],
+                    "guidance": grade.get("guidance"),
+                    "adaptation": question.get("adaptation", ""),
+                    "tested_guidance_from": state.get("guidance_used", {}).get(
+                        str(kid)
+                    ),
+                }
+            )
+    return histories
 
 
 def create_quiz(resource_id: int, count: int) -> dict:
@@ -177,6 +233,7 @@ def create_quiz(resource_id: int, count: int) -> dict:
         selected.append(item)
         pool.remove(item)
     ids = {p["id"] for p in selected}
+    histories = learning_histories(resource_id, ids)
     history = []
     with get_connection() as db:
         rows = db.execute(
@@ -191,9 +248,10 @@ def create_quiz(resource_id: int, count: int) -> dict:
         )
     output, trace = run_agent(
         "quiz",
-        quiz_tools(selected, history[:20]),
+        quiz_tools(selected, history[:20], histories),
         QuizDraft,
         f"请为 sample_knowledge 的每个知识点各出一道题，共 {len(selected)} 道。",
+        history_ids=ids,
     )
     generated = output["questions"]
     if len(generated) != len(selected) or {q["knowledge_id"] for q in generated} != ids:
@@ -201,7 +259,9 @@ def create_quiz(resource_id: int, count: int) -> dict:
     for question in generated:
         question["id"] = uuid4().hex
         point = next(p for p in selected if p["id"] == question["knowledge_id"])
-        if point["practice_guidance"] and not question.get("adaptation", "").strip():
+        if (
+            point["practice_guidance"] or histories[point["id"]]["recent_attempts"]
+        ) and not question.get("adaptation", "").strip():
             raise LearningError("出题未说明如何回应评估建议")
     state = {
         "id": uuid4().hex,
@@ -217,6 +277,7 @@ def create_quiz(resource_id: int, count: int) -> dict:
             if p["practice_guidance"]
         },
         "trace": trace,
+        "history_used": {str(k): v for k, v in histories.items()},
     }
     with get_connection() as db:
         db.execute(
@@ -237,13 +298,18 @@ def submit(quiz_id: str, answers: dict[str, str]) -> dict:
         raise LearningError("请完整回答本轮题目，每题最多 2000 字符")
     knowledge = points(state["resource_id"])
     ids = {q["knowledge_id"] for q in state["questions"]}
+    histories = learning_histories(state["resource_id"], ids, exclude_quiz_id=quiz_id)
     output, trace = run_agent(
         "assessment",
         assessment_tools(
-            state["questions"], answers, [p for p in knowledge if p["id"] in ids]
+            state["questions"],
+            answers,
+            [p for p in knowledge if p["id"] in ids],
+            histories,
         ),
         Report,
         "请读取当前答卷，逐题判分并生成报告。",
+        history_ids=ids,
     )
     grades = output["grades"]
     for grade in grades:
@@ -263,6 +329,7 @@ def submit(quiz_id: str, answers: dict[str, str]) -> dict:
         report=output,
         correct_count=sum(g["correct"] for g in grades),
         trace=state["trace"] + trace,
+        assessment_history_used={str(k): v for k, v in histories.items()},
     )
     mapping = {q["id"]: q["knowledge_id"] for q in state["questions"]}
     with get_connection() as db:
@@ -274,6 +341,7 @@ def submit(quiz_id: str, answers: dict[str, str]) -> dict:
         )
         if current["status"] == "graded":
             return current
+        state["graded_at"] = now()
         for g in grades:
             kid = mapping[g["question_id"]]
             if g.get("guidance") and not g["correct"]:

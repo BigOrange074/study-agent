@@ -13,15 +13,79 @@ from fastapi.testclient import TestClient
 
 
 class LearningTests(unittest.TestCase):
+    def test_history_records_grading_order_scope_and_snapshot(self):
+        import json
+
+        from app.db import get_connection
+        from app.tools.learning import learning_history_tool
+
+        q = self.quiz()
+        report = {
+            "grades": [
+                {"question_id": item["id"], "correct": True, "feedback": "本次正确"}
+                for item in q["questions"]
+            ],
+            "summary": "正确",
+            "advice": "继续",
+        }
+        with patch("app.services.learning.run_agent", return_value=(report, [])):
+            saved = learning.submit(
+                q["id"], {i["id"]: "return" for i in q["questions"]}
+            )
+        kid = q["questions"][0]["knowledge_id"]
+        self.assertIn("graded_at", saved)
+        history = learning.learning_histories(self.resource["id"], {kid})
+        self.assertEqual(history[kid]["recent_attempts"][0]["user_answer"], "return")
+        self.assertEqual(history[kid]["recent_attempts"][0]["time_basis"], "graded_at")
+        self.assertEqual(
+            learning.learning_histories(self.resource["id"], {kid}, q["id"])[kid][
+                "recent_attempts"
+            ],
+            [],
+        )
+        tool = learning_history_tool(history)
+        self.assertEqual(tool.invoke({"knowledge_id": kid})["knowledge_id"], kid)
+        with self.assertRaises(ValueError):
+            tool.invoke({"knowledge_id": 99999})
+        with get_connection() as db:
+            state = dict(saved)
+            state.pop("graded_at")
+            db.execute(
+                "UPDATE learning_quizzes SET state=? WHERE id=?",
+                (json.dumps(state), q["id"]),
+            )
+        legacy = learning.learning_histories(self.resource["id"], {kid})
+        self.assertEqual(
+            legacy[kid]["recent_attempts"][0]["time_basis"], "created_at_approximation"
+        )
+        new = self.quiz()
+        self.assertNotIn("history_used", new)
+        self.assertEqual(
+            len(
+                learning.learning_histories(self.resource["id"], {kid})[kid][
+                    "recent_attempts"
+                ]
+            ),
+            1,
+        )
+
     def test_extraction_accepts_and_persists_more_than_twenty_points(self):
         from app.schemas.learning import Extraction
 
-        data = {"points": [
-            {"name": f"知识点{i}", "explanation": "说明", "evidence": "return 返回值。"}
-            for i in range(30)
-        ]}
+        data = {
+            "points": [
+                {
+                    "name": f"知识点{i}",
+                    "explanation": "说明",
+                    "evidence": "return 返回值。",
+                }
+                for i in range(30)
+            ]
+        }
         validated = Extraction.model_validate(data).model_dump()
-        with patch("app.services.learning.extract_knowledge", return_value=(validated, [])):
+        with patch(
+            "app.services.learning.extract_knowledge", return_value=(validated, [])
+        ):
             result = learning.extract(self.resource["id"])
         self.assertEqual(len(result["points"]), 30)
         self.assertEqual(len(learning.points(self.resource["id"])), 30)
@@ -76,6 +140,7 @@ class LearningTests(unittest.TestCase):
                     "options": [],
                     "answer": "return",
                     "explanation": p["evidence"],
+                    "adaptation": "结合历史表现核实概念",
                 }
                 for p in points
             ]
@@ -222,7 +287,7 @@ class LearningTests(unittest.TestCase):
             ]
         }
 
-        def generate(role, tools, schema, instruction):
+        def generate(role, tools, schema, instruction, **kwargs):
             self.assertEqual(role, "quiz")
             context = tools[0].invoke({})
             self.assertEqual(

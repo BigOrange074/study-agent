@@ -70,8 +70,8 @@ function renderMaterials() {
     );
   records.forEach((r) => {
     const button = el("button", "");
-    button.className = "material-card" + (r.id === resourceId ? " active" : "");
-    button.setAttribute("aria-pressed", String(r.id === resourceId));
+    button.className = "material-card";
+    button.dataset.resourceId = String(r.id);
     const title = el("span", r.title);
     title.className = "material-title";
     const meta = el(
@@ -86,13 +86,21 @@ function renderMaterials() {
         async () => {
           if (r.status !== "ready") await api(`/materials/${r.id}/extract`, {});
           await choose(r.id, r.title);
-          await refresh();
+          if (r.status !== "ready") await refresh();
         },
         r.status === "ready" ? "正在读取学习记录…" : "正在提取知识点，请稍候…",
       );
     };
     $("materials").append(button);
   });
+  updateMaterialSelection();
+}
+function updateMaterialSelection() {
+  for (const button of $("materials").querySelectorAll(".material-card")) {
+    const selected = button.dataset.resourceId === String(resourceId);
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  }
 }
 async function showKnowledge() {
   const points = await api(`/materials/${resourceId}/knowledge`);
@@ -142,7 +150,7 @@ async function choose(id, title) {
   $("empty").hidden = true;
   $("knowledge-panel").hidden = false;
   $("subtitle").textContent = "每轮少量练习，让反馈决定下一步。";
-  renderMaterials();
+  updateMaterialSelection();
   $("heading").textContent = title;
   $("controls").hidden = false;
   $("quiz").hidden = true;

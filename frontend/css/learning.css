@@ -187,6 +187,8 @@ p {
 .material-list {
   margin-top: 16px;
   display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: 8px;
 }
 .material-card {
@@ -206,6 +208,9 @@ p {
   border-color: #b9bdf1;
   color: #30399e;
 }
+.material-card:focus-visible {
+  outline-offset: -3px;
+}
 .material-title {
   display: block;
   font-size: 14px;
@@ -218,6 +223,7 @@ p {
   font-size: 12px;
   color: var(--muted);
   margin-top: 7px;
+  overflow-wrap: anywhere;
 }
 .workspace {
   padding: 20px 48px 64px;
@@ -666,7 +672,10 @@ fieldset { margin-top: 8px; }
 @media(max-width:1100px) { .practice-start { flex-direction: row; align-items: center; flex-wrap: wrap; } }
 @media(max-width:720px) {
   .topbar { height: 44px; flex-basis: 44px; padding: 0 16px; }
-  .library-toggle { min-height: 36px; margin: 4px 16px; padding: 4px 12px; font-size: 14px; }
+  .library-toggle { min-height: 44px; margin: 4px 16px; padding: 4px 12px; font-size: 14px; }
+  .library-toggle:hover { background: var(--accent-soft); }
+  .library { max-height: 55%; padding: 8px 16px; overscroll-behavior: contain; }
+  .material-list { flex: 0 0 auto; min-height: 0; margin-top: 8px; overflow: visible; }
   .workspace { padding: 4px 12px 0; }
   .workspace-head { margin: 2px 4px 8px; }
   .workspace-head h2 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
