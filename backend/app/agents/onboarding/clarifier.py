@@ -1,4 +1,5 @@
 """第一步：接收用户输入，判断信息是否足够，不够就生成追问问题。"""
+from app.agents.progress import tool_call
 from app.config import get_llm_provider
 from app.schemas.onboarding import ClarificationCheck
 
@@ -7,6 +8,8 @@ _SYSTEM_PROMPT = (
     "判断信息是否足以帮用户规划搜索和学习路径：通常需要知道大致基础水平、可投入的时间、"
     "偏好的学习方式（如看书/视频/项目实践）、具体想学的子方向。\n"
     "如果已有问答里已经覆盖了关键信息，就不要再追问。最多追问 3 个具体、简短的问题。\n"
+    "每个问题都要在 question_options 里给出 2-4 个简短的候选答案（按顺序与 questions 对应），"
+    "覆盖常见情况，方便用户直接点选。\n"
     "normalized_goal 字段要把目标和已有问答整理成一句完整、具体的学习目标描述。"
 )
 
@@ -22,9 +25,16 @@ class ClarifierAgent:
         self.provider = (provider or get_llm_provider()).lower()
 
     def check(self, raw_goal: str, qa_history: list[dict]) -> ClarificationCheck:
-        if self.provider == "mock":
-            return self._check_mock(raw_goal, qa_history)
-        return self._check_llm(raw_goal, qa_history)
+        with tool_call("clarifier", "ClarifierAgent · 分析学习目标", detail=raw_goal[:80]) as call:
+            if self.provider == "mock":
+                check = self._check_mock(raw_goal, qa_history)
+            else:
+                check = self._check_llm(raw_goal, qa_history)
+            call.result = (
+                f"还有 {len(check.questions)} 个可补充的点" if check.needs_clarification and check.questions
+                else "信息足够，进入检索"
+            )
+            return check
 
     def _check_mock(self, raw_goal: str, qa_history: list[dict]) -> ClarificationCheck:
         # 确定性规则：第一轮如果用户没提到时间/基础，就追问一次；追问过一轮后直接放行，
@@ -36,6 +46,7 @@ class ClarifierAgent:
                     normalized_goal=raw_goal,
                     needs_clarification=True,
                     questions=["你目前在这方面的基础怎么样？", "每周大概能投入多少时间学习？"],
+                    question_options=[["零基础", "学过一点", "有项目经验"], ["3 小时以内", "3-6 小时", "6 小时以上"]],
                 )
         normalized = raw_goal
         if qa_history:
@@ -46,7 +57,7 @@ class ClarifierAgent:
     def _check_llm(self, raw_goal: str, qa_history: list[dict]) -> ClarificationCheck:
         from langchain_core.prompts import ChatPromptTemplate
 
-        from app.agents.onboarding.llm_factory import structured
+        from app.agents.llm_factory import structured
 
         prompt = ChatPromptTemplate.from_messages([
             ("system", _SYSTEM_PROMPT),

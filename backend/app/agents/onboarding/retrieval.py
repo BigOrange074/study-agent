@@ -10,6 +10,7 @@
 两者的输出结构（UserContextSnippet / ExternalResource）保持不变，
 所以替换/新增真实实现时，上层的 agent 和 service 不需要修改。
 """
+from app.agents.progress import tool_call
 from app.config import get_external_retrieval_providers
 from app.schemas.onboarding import ExternalResource, UserContextSnippet
 
@@ -40,12 +41,12 @@ def search_external_resources(query: str) -> list[ExternalResource]:
     默认（或显式设置为 mock）时只走离线模拟实现。"""
     providers = get_external_retrieval_providers()
     if providers == ["mock"]:
-        return _search_mock(query)
+        return _search_mock_tracked(query)
 
     results: list[ExternalResource] = []
     for provider in providers:
         if provider == "mock":
-            results.extend(_search_mock(query))
+            results.extend(_search_mock_tracked(query))
         elif provider == "apify_xhs":
             from app.agents.onboarding import apify_xhs
             from app.agents.onboarding.resource_cache import search_with_cache
@@ -59,6 +60,13 @@ def search_external_resources(query: str) -> list[ExternalResource]:
         else:
             raise ValueError(f"未知的 EXTERNAL_RETRIEVAL_PROVIDER: {provider!r}")
     return results
+
+
+def _search_mock_tracked(query: str) -> list[ExternalResource]:
+    with tool_call("mock_search", "模拟资源检索", detail=query) as call:
+        results = _search_mock(query)
+        call.result = f"返回 {len(results)} 条模拟结果"
+        return results
 
 
 def _search_mock(query: str) -> list[ExternalResource]:

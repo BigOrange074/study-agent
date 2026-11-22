@@ -8,6 +8,7 @@
 from dataclasses import dataclass, field
 from typing import Callable
 
+from app.agents.progress import tool_call
 from app.schemas.onboarding import ExternalResource
 from app.schemas.resource import ResourceCreate, ResourceUpdate
 from app.services import resources as resource_service
@@ -33,11 +34,15 @@ class CacheableItem:
 
 def search_with_cache(source: str, query: str, fetch: Callable[[str], list[CacheableItem]]) -> list[ExternalResource]:
     """先查本地缓存；命中就直接返回、不花钱/不耗配额。没有命中才真正调用 fetch，并把结果写回缓存。"""
-    cached = _find_cached(source, query)
-    if cached:
-        return cached
-    items = fetch(query)
-    return [_persist(source, item, query) for item in items]
+    label = f"{_DISPLAY_SOURCE.get(source, source)} 搜索"
+    with tool_call(f"{source}_search", label, detail=query) as call:
+        cached = _find_cached(source, query)
+        if cached:
+            call.result = f"命中本地缓存 {len(cached)} 条"
+            return cached
+        items = fetch(query)
+        call.result = f"接口返回 {len(items)} 条"
+        return [_persist(source, item, query) for item in items]
 
 
 def _find_cached(source: str, query: str) -> list[ExternalResource]:

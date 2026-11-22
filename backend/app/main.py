@@ -8,6 +8,7 @@ from app.api.health import router as health_router
 from app.api.onboarding import router as onboarding_router
 from app.api.planning import router as planning_router
 from app.api.learning import router as learning_router
+from app.api.study_plan import router as study_plan_router
 from app.config import FRONTEND_DIR
 from app.db import init_database
 
@@ -23,6 +24,7 @@ app.include_router(health_router, prefix="/api")
 app.include_router(planning_router, prefix="/api")
 app.include_router(onboarding_router, prefix="/api")
 app.include_router(learning_router, prefix="/api")
+app.include_router(study_plan_router, prefix="/api")
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
 

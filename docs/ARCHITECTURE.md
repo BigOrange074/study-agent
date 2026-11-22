@@ -15,28 +15,38 @@
 ```text
 agent-project/
 ├── frontend/
-│   ├── index.html           # 页面入口
-│   ├── css/style.css        # 页面样式
-│   ├── js/main.js           # 初始化、交互和渲染
-│   ├── js/api.js            # fetch 请求封装
+│   ├── index.html           # 学习工作台（/，真实数据，见第 6 节）
+│   ├── onboarding.html      # 学习规划（/onboarding，见第 5 节）
+│   ├── learning.html        # 材料练习（/learning）
+│   ├── js/agent-stream.js   # index.html 和 onboarding.html 共用：NDJSON 流式调用 +
+│   │                        # 工具调用动画卡片（ES module）
+│   ├── js/main.js / api.js  # 早期占位，目前未被三个真实页面引用
 │   └── assets/              # 图片和图标
 ├── backend/
 │   ├── app/
 │   │   ├── api/             # HTTP 路由、接收请求和返回结果
+│   │   │   └── streaming.py # make_stream_endpoint()：NDJSON 流式接口的共享样板，
+│   │   │                    # onboarding.py / study_plan.py 的 */stream 都复用
 │   │   ├── services/        # 业务规则、工作流及 Agent 协作编排
 │   │   │   ├── planning.py  # PlanningService 主循环 + topo_sort
 │   │   │   ├── blackboard.py# 共享黑板
-│   │   │   └── onboarding.py# OnboardingService：澄清→检索推荐→选择→学习计划，内存态会话
+│   │   │   ├── onboarding.py# OnboardingService：澄清→检索推荐→选择→学习计划，内存态会话；
+│   │   │   │                # 产出计划后自动调用 study_plan.adopt_plan()
+│   │   │   └── study_plan.py# 把计划存成"当前生效计划"并随时间追踪，工作台读写这一层（见第 6 节）
 │   │   ├── agents/          # Agent 定义、提示词及模型调用
 │   │   │   ├── llm.py       # 旧 LLM core：LLMClient / MockLLM / DeepSeekLLM（给 planning.py 用）
+│   │   │   ├── llm_factory.py # LangChain + DeepSeek 工厂（ChatOpenAI + structured()），
+│   │   │   │                  # onboarding/workbench 共用，不是 onboarding 专属
+│   │   │   ├── progress.py  # tool_call() 工具调用事件广播，onboarding/workbench 共用
 │   │   │   ├── base.py      # Agent 基类（role_tag + system_prompt + JSON 解析）
 │   │   │   ├── planner.py / executor.py / critic.py
-│   │   │   └── onboarding/  # LangChain 实现：clarifier / recommender / goal_planner /
-│   │   │                    # retrieval(多渠道分发) / llm_factory(ChatOpenAI+DeepSeek) /
-│   │   │                    # apify_xhs / youtube(两个真实检索渠道客户端) /
-│   │   │                    # resource_cache(通用本地缓存) / external_errors(错误基类)
-│   │   ├── schemas/         # API 和 Agent 的输入输出结构（planning.py、onboarding.py、resource.py）
-│   │   ├── models/          # resource.py：resources 表的建表 SQL（外部资源本地缓存）
+│   │   │   ├── onboarding/  # LangChain 实现：clarifier / recommender / goal_planner /
+│   │   │   │                # retrieval(多渠道分发) / apify_xhs / youtube(两个真实检索渠道客户端) /
+│   │   │   │                # resource_cache(通用本地缓存) / external_errors(错误基类)
+│   │   │   └── workbench/   # tutor.py：TutorAgent，工作台辅导（见第 6 节）
+│   │   ├── schemas/         # API 和 Agent 的输入输出结构（planning.py、onboarding.py、
+│   │   │                    # study_plan.py、resource.py）
+│   │   ├── models/          # resource.py（resources 表）、learning.py、study_plan.py 的建表 SQL
 │   │   ├── tools/           # resources.py：5 个 LangChain 工具（CRUD），见 docs/RESOURCES.md
 │   │   ├── config.py        # 路径和环境变量配置
 │   │   ├── db.py            # SQLite 连接与事务管理
@@ -113,7 +123,13 @@ GoalPlannerAgent：结合目标、用户上下文、选中的资源，产出 Lea
 
 - 真实实现（`LLM_PROVIDER=deepseek`）用 **LangChain**：`ChatOpenAI`（指向 DeepSeek）+
   `with_structured_output(schema, method="function_calling")`（DeepSeek 不支持 OpenAI 的严格
-  `json_schema` 模式，只能走 function-calling）。见 `backend/app/agents/onboarding/llm_factory.py`。
+  `json_schema` 模式，只能走 function-calling）。工厂函数在 `backend/app/agents/llm_factory.py`
+  （不是 onboarding 专属，`agents/workbench/tutor.py` 等其他模块也复用它）。
+- 工具调用过程中的"开始/完成/失败"事件通过 `backend/app/agents/progress.py` 的
+  `tool_call()` 上下文管理器广播；没有订阅者（同步接口、单元测试）时零开销。
+  `api/streaming.py` 的 `make_stream_endpoint()` 把"开子线程跑业务逻辑 + 用队列把事件转成
+  NDJSON HTTP 流"这一段抽成了公共逻辑，`api/onboarding.py` 和 `api/study_plan.py` 的
+  `*/stream` 接口都复用它，前端对话里"正在调用哪个工具"的动画就是消费这些事件。
 - `LLM_PROVIDER=mock` 时三个 agent 各自用确定性的 Python 逻辑返回结果，不经过 LangChain，
   保证测试离线、快速、稳定。
 - **链接/来源/标题等事实字段永远来自检索结果本身**，大模型只负责在候选资源之上写
@@ -128,10 +144,44 @@ GoalPlannerAgent：结合目标、用户上下文、选中的资源，产出 Lea
   复用 `backend/app/services/resources.py` 的 5 个 CRUD（建表、增删改查、LangChain 工具封装，
   见 `docs/RESOURCES.md`），是另一位组员实现的通用资源表，不是 onboarding 专属——这两个渠道
   和另一位组员的"材料上传"功能（`source="upload"`）共用同一张表，用 `source` 字段区分。
-- 会话状态目前保存在进程内的字典里（`backend/app/services/onboarding.py` 的 `_SESSIONS`），
-  重启服务会丢失，这是为了先跑通最小链路；后续要持久化时只需要替换这部分存取逻辑。
+- 会话状态（追问/推荐阶段的中间过程）目前仍保存在进程内的字典里（`_SESSIONS`），重启会丢失；
+  但 `select()` 产出 `LearningPlan` 之后，**会自动持久化成工作台的「当前生效计划」**（见第 6 节），
+  不依赖这个内存字典——这一层不会因为重启丢失。
 
-## 6. Planning 多 Agent 流程（更完整的 Plan-Execute-Critic 循环）
+## 6. 学习工作台（study_plan：把 onboarding 的产出变成可追踪的计划）
+
+onboarding 只负责"产出一份 `LearningPlan`"；`backend/app/services/study_plan.py` 是另一层，
+把它存成数据库里"当前生效的计划"并随时间追踪完成情况，首页 `/` 的工作台读写的就是这一层：
+
+```text
+OnboardingService.select() 生成 LearningPlan 成功
+        ↓
+study_plan.adopt_plan()：旧的 active 计划归档（不删除）→ 新计划写入 study_plans
+        │  schedule_steps()：按 depends_on 的拓扑层级，把步骤顺次排到今天起的连续日期上
+        │  （纯函数，不解析"每周 3 小时"这类自然语言时间预算；缺失/循环依赖兜底为无依赖）
+        ↓
+GET /api/study-plan/active → ActivePlanView（今日安排 / 总体进度 / 近 7 天专注分钟数 / 笔记，
+                               聚合逻辑都在 service 层算好，前端直接渲染）
+POST /api/study-plan/steps/{id}/complete {actual_minutes?}  → 标记完成（没传分钟数就用估算值）
+POST /api/study-plan/steps/{id}/reopen                       → 取消完成
+POST /api/study-plan/tutor/messages(/stream)  {message}      → TutorAgent 问答，见下
+```
+
+- 同一时间只有一条 `status='active'` 的计划；`/onboarding` 生成新计划会自动顶替旧的（归档、
+  不删除），这是和用户确认过的范围：同一时间只追踪一个"当前计划"，不支持多计划并行。
+- 「专注时长」不是真实计时器：步骤由 `GoalPlannerAgent` 估算 `estimated_minutes`，用户完成时
+  可以确认或修改实际用了多少分钟，统计都基于这个值。
+- `agents/workbench/tutor.py` 的 `TutorAgent` 陪用户执行计划：拿到目标/摘要/进度/当前步骤和
+  最近几轮对话，纯问答 + 在体现出明显掌握或误区时顺手记一笔笔记（`study_plan_notes`）。
+  和 `agents/onboarding/` 的三个 agent 是同一种写法（plain class + provider + mock 分支 +
+  `llm_factory.structured()`），不是 `agents/base.py` 的原生 Agent 基类——这是 onboarding 一脉
+  已经建立、偏离基类约定的子约定。**不触发** `agents/learning.py` 的出题逻辑（那套依赖已上传
+  材料提取的知识点，和"任意话题辅导"的场景不匹配）。
+- `models/study_plan.py` 新增三张表：`study_plans`、`study_plan_steps`（资源标题/链接/类型是
+  从 `ResourceOption` 冗余快照进来的，`option_id` 格式和 `resources` 表主键对不上，不强行建
+  外键）、`study_plan_notes`，以及一张 `study_plan_messages` 存辅导对话历史。
+
+## 7. Planning 多 Agent 流程（更完整的 Plan-Execute-Critic 循环）
 
 ```text
 POST /api/planning/run {goal}
@@ -147,26 +197,29 @@ CriticAgent 审查 ─ 通过 → 返回结果
 Planner/Critic 使用 JSON 模式输出并经 pydantic 校验；结构不合法返回 502，计划存在循环/缺失/重复依赖返回 422。
 当前步骤串行执行、结果不落库；接口为同步调用，真实模型下一次请求可能需要数十秒到数分钟。
 
-## 7. 当前实现与后续范围
+## 8. 当前实现与后续范围
 
 已实现：
 
-- 首页采用学习工作台 HTML 原型，保留其内嵌样式、脚本和模拟数据。
-- frontend/js/api.js 和 main.js 保留为后续接入位置，目前首页未引用它们，也未接入真实模型或数据库业务接口。
+- 首页 `/` 是真实的学习工作台：读写 `/api/study-plan/*`，不再是模拟数据（见第 6 节）；
+  `/onboarding` 生成计划后自动在这里生效。`frontend/js/agent-stream.js` 是两个页面共用的
+  "NDJSON 流式调用 + 工具调用动画卡片"前端逻辑（ES module，`<script type="module">` 引入）。
 - GET /api/health 检查数据库连接；成功返回状态，数据库不可用时返回 503。
 - /docs 提供 FastAPI 交互式接口文档。
 - 数据库持久化、中文读写、异常回滚、路径定位、接口和静态资源测试。
 
 待确认后实现：
 
-- 学习助手的具体业务场景、页面与业务 API。
+- 真实计时器（目前专注时长靠手动确认/修改）、可拖拽调整日期的日程 UI、辅导中途触发材料出题、
+  多计划并行追踪、onboarding 追问/推荐阶段的会话持久化（仍是内存字典）。
 - 更多 Agent 角色、工具调用（tool use）、无依赖步骤并行执行。
-- 规划结果入库、前端接入 /api/planning/run、长任务异步化/流式输出。
+- 规划结果入库、前端接入 /api/planning/run、长任务异步化/流式输出（Planning 循环本身，和
+  onboarding/study_plan 已经做的流式不是一回事）。
 - 业务表、数据初始化及后续表结构变更方式。
 
 当前采用单服务结构，暂不引入 Redis、任务队列、微服务或专门的 Agent 框架。出现明确需求后再扩展。
 
-## 8. 启动与验证
+## 9. 启动与验证
 
 在仓库根目录执行：
 

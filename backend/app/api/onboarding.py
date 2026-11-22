@@ -1,7 +1,9 @@
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 
 from app.agents.llm import LLMError
 from app.agents.onboarding.external_errors import ExternalRetrievalError
+from app.api.streaming import make_stream_endpoint
 from app.config import get_llm_provider
 from app.schemas.onboarding import (
     ClarifyRequest,
@@ -49,3 +51,32 @@ def select_onboarding(request: SelectRequest):
         raise HTTPException(status_code=404, detail=str(error)) from error
     except (LLMError, ExternalRetrievalError) as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
+
+
+# ---- 流式版本：边执行边推送工具调用事件（NDJSON，一行一个 JSON），见 api/streaming.py ----
+#
+# 前端用 fetch + ReadableStream 逐行读取，用来在对话里实时展示"正在调用哪个 Agent / 工具"。
+# 事件类型：
+#   {"event": "tool", ...}                       见 agents/progress.py 的 tool_call()
+#   {"event": "result", "data": <阶段响应>}       与上面同步接口的返回体完全一致
+#   {"event": "error", "status": 404|502|500, "detail": "..."}
+
+_ERROR_MAP = {OnboardingError: 404, (LLMError, ExternalRetrievalError): 502}
+
+
+@router.post("/onboarding/start/stream")
+def start_onboarding_stream(request: StartRequest) -> StreamingResponse:
+    """同 /onboarding/start，但以 NDJSON 流的形式实时推送工具调用进度。"""
+    return make_stream_endpoint(lambda: _service().start(request.goal), _ERROR_MAP)
+
+
+@router.post("/onboarding/clarify/stream")
+def clarify_onboarding_stream(request: ClarifyRequest) -> StreamingResponse:
+    """同 /onboarding/clarify，流式版本。"""
+    return make_stream_endpoint(lambda: _service().clarify(request.session_id, request.answers), _ERROR_MAP)
+
+
+@router.post("/onboarding/select/stream")
+def select_onboarding_stream(request: SelectRequest) -> StreamingResponse:
+    """同 /onboarding/select，流式版本。"""
+    return make_stream_endpoint(lambda: _service().select(request.session_id, request.option_ids), _ERROR_MAP)
