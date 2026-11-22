@@ -4,6 +4,8 @@
 默认 10,000 单位配额，所以每天大约能搜 100 次。这里用 requests 直接调用官方 REST 接口，
 不额外引入 google-api-python-client 这种重量级依赖。
 """
+import html
+
 import requests
 
 from app.agents.onboarding.external_errors import ExternalRetrievalError
@@ -49,13 +51,14 @@ def to_external_resource(item: dict) -> ExternalResource:
     """把一条 YouTube search.list 结果，映射成展示给用户的 ExternalResource（事实字段）。"""
     video_id = item["id"]["videoId"]
     snippet = item.get("snippet", {})
-    description = (snippet.get("description") or "").strip()
-    channel = snippet.get("channelTitle")
+    # search.list 返回的 title / description / channelTitle 都是 HTML 转义过的（如 &#39;、&amp;），先还原。
+    description = html.unescape(snippet.get("description") or "").strip()
+    channel = html.unescape(snippet.get("channelTitle") or "") or None
     blurb = description[:200] if description else "（该视频没有简介）"
     summary = f"频道: {channel}；{blurb}" if channel else blurb
     return ExternalResource(
         resource_id=f"yt-{video_id}",
-        title=snippet.get("title") or "（无标题视频）",
+        title=html.unescape(snippet.get("title") or "") or "（无标题视频）",
         type="video",
         source="YouTube",
         url=f"https://www.youtube.com/watch?v={video_id}",

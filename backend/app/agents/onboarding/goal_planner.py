@@ -1,4 +1,5 @@
 """第三步：用户选定资源后，结合目标和用户上下文，产出具体的学习计划。"""
+from app.agents.progress import tool_call
 from app.config import get_llm_provider
 from app.schemas.onboarding import LearningPlan, ResourceOption
 
@@ -7,6 +8,8 @@ _SYSTEM_PROMPT = (
     "请结合学习目标、用户上下文和选中的资源，制定 3-6 个循序渐进、可执行的学习步骤，"
     "步骤之间可以有依赖关系（depends_on）。如果某一步骤是围绕某个选中的资源展开，"
     "把该资源的 option_id 填入 resource_ref，否则留空。"
+    "每一步都要给 estimated_minutes：这一步大约要花多少分钟完成（5-600 之间的整数，"
+    "参考资源时长和任务量给出合理估计，不要都填一样的数字）。"
     "summary 用一两句话概括整体计划。"
 )
 
@@ -18,9 +21,13 @@ class GoalPlannerAgent:
     def plan(
         self, normalized_goal: str, user_context_summary: str, selected: list[ResourceOption]
     ) -> LearningPlan:
-        if self.provider == "mock":
-            return self._plan_mock(normalized_goal, selected)
-        return self._plan_llm(normalized_goal, user_context_summary, selected)
+        with tool_call("goal_planner", "GoalPlannerAgent · 生成学习计划", detail=f"基于 {len(selected)} 个已选资源") as call:
+            if self.provider == "mock":
+                plan = self._plan_mock(normalized_goal, selected)
+            else:
+                plan = self._plan_llm(normalized_goal, user_context_summary, selected)
+            call.result = f"共 {len(plan.steps)} 个学习步骤"
+            return plan
 
     def _plan_mock(self, normalized_goal: str, selected: list[ResourceOption]) -> LearningPlan:
         steps = [{"id": 1, "description": f"明确目标并了解整体路线：{normalized_goal}", "depends_on": []}]
@@ -48,7 +55,7 @@ class GoalPlannerAgent:
     ) -> LearningPlan:
         from langchain_core.prompts import ChatPromptTemplate
 
-        from app.agents.onboarding.llm_factory import structured
+        from app.agents.llm_factory import structured
 
         selected_text = "\n".join(
             f"- id={o.option_id} 《{o.title}》（{o.type}，{o.source}）：{o.reason}" for o in selected

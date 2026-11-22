@@ -1,8 +1,67 @@
 # 开发交接文档（HANDOFF）
 
-最后更新：2026-11-21（本会话新增 Apify/YouTube 外部检索渠道 + onboarding 前端页面）
+最后更新：2026-11-22（把学习规划接入学习工作台：计划持久化 + 真实仪表盘 + 真实 AI 辅导）
 
 ## 当前状态与开发日志
+
+**2026-11-22（续）：学习工作台从演示稿改成真实仪表盘**（仍在分支 `feat/apify-vulnv-youtube-sources`，
+未提交）。用户反馈"学习工作台"和"学习规划"是两张皮：工作台（`/`）的今日安排/进度/专注时长/
+笔记全是写死的 JS 演示数据，`onboarding` 生成的 `LearningPlan` 只在内存会话里展示一次，没有
+任何地方持久化追踪。做了三件事（都已和用户确认范围）：
+
+1. **新增持久化层** `study_plan`（`backend/app/{models,schemas,services,api}/study_plan.py` +
+   `agents/workbench/tutor.py`）：`onboarding` 的 `select()` 生成计划后自动调用
+   `study_plan.adopt_plan()`，把计划存成数据库里"当前生效的计划"（同一时间只有一条，新计划
+   自动归档旧的，不支持多计划并行——这是和用户确认过的范围，不是遗漏）。`schedule_steps()`
+   按 `depends_on` 的拓扑层级（Kahn 算法）把步骤排到今天起的连续日期上；`GoalPlannerAgent` 的
+   `PlanStep` 加了 `estimated_minutes`（模型估算，mock 分支固定给 45）。「专注时长」**不是真实
+   计时器**：用户完成步骤时确认/修改实际用了多少分钟，统计都基于这个值——也是确认过的范围。
+2. **`index.html` 从演示稿改成真实仪表盘**：读写 `/api/study-plan/*`，今日安排（点击可勾选/
+   取消，勾选时弹出"实际用了几分钟"的内联确认）、总体进度（单条完成率，不再是演示数据里"按
+   科目分类"的多条进度条——单计划场景下科目分类没有意义）、近 7 天专注时长图表、从对话里记下
+   的笔记，全部是真实数据；没有生效计划时显示空态引导去 `/onboarding`。左侧栏的多线程演示
+   对话列表、`mockReply()` 正则拼回复、虚构的"刘同学"身份全部删除，换成"当前计划"卡片 +
+   和 `onboarding.html` 一致的侧栏导航风格。
+3. **左侧对话接入真实 AI 辅导**：新增 `TutorAgent`（和 `ClarifierAgent` 等同一种写法：plain
+   class + provider + mock 分支 + `llm_factory.structured()`），知道当前计划/进度/正在做的
+   步骤，纯问答 + 在体现出明显掌握或误区时顺手记一笔笔记；**不触发**材料练习那套出题逻辑
+   （依赖已上传材料提取的知识点，和"任意话题辅导"场景不匹配，是明确排除的范围，不是遗漏）。
+   对话用 `POST /api/study-plan/tutor/messages/stream`（NDJSON），和 onboarding 一样有实时的
+   工具调用动画。
+
+顺手做的重构（为了让两个页面能共用东西，不是本次任务新增范围，但影响了文件位置）：
+`llm_factory.py`、`progress.py` 从 `agents/onboarding/` 挪到 `agents/`（本来就是通用的，不是
+onboarding 专属）；`api/onboarding.py` 里的 NDJSON 流式样板代码抽成 `api/streaming.py` 的
+`make_stream_endpoint()`，两个路由文件共用；`onboarding.html` 里的 `streamApi()`/
+`addToolsCard()`/`esc()` 等前端逻辑抽成 `frontend/js/agent-stream.js`（ES module），两个页面
+都 `<script type="module">` 引入，不再各自维护一份。
+
+测试：87/87 通过（69 + 新增 18，覆盖调度算法、落库聚合、步骤完成/取消、TutorAgent mock 分支、
+API 404 处理，以及 onboarding→study_plan 的打通点回归），全部 mock、不花钱不耗配额。用 headless
+Chrome 跑了真实端到端（真实 DeepSeek + YouTube）：onboarding 生成计划 → 自动出现在工作台 →
+点击完成一步、确认用时 → 进度条/专注时长图表实时更新 → 工作台对话框里提问，收到真实 DeepSeek
+回复 + 工具调用动画，响应里结合了当前步骤和刚确认的用时。也验证了 1280/1100/820px 三种宽度
+（≤1240 工作台变抽屉，≤900 隐藏侧栏，和 onboarding.html 的断点保持一致）。
+
+开发服务器这次在 Claude 桌面应用的终端标签页里运行（预览沙箱无法访问项目目录，走不了
+`preview_start`），用户可以直接去 http://127.0.0.1:8000 测试。
+
+
+**2026-11-22：Onboarding 切到真实接口 + 前端交互重做**（仍在分支 `feat/apify-vulnv-youtube-sources`，未提交）。
+本地 `backend/.env` 现在是 `LLM_PROVIDER=deepseek`、`EXTERNAL_RETRIEVAL_PROVIDER=youtube`（Apify 小红书没开，
+免费配额每天只有 10 条）。新增 `POST /api/onboarding/{start,clarify,select}/stream`：NDJSON 流，执行过程中
+实时推送工具调用事件（`agents/onboarding/progress.py` 的 `tool_call()` 上下文管理器，没有订阅者时零开销，
+原同步接口不变）。前端 `onboarding.html` 重写：对话里实时显示每个 Agent/工具（Clarifier、检索规划、用户画像、
+YouTube 搜索、点评、GoalPlanner）的调用中/完成/失败状态和耗时；追问问题带模型给出的候选答案（新字段
+`question_options`），可以点选或自己填写；推荐资源在对话里以卡片网格展示（YouTube 缩略图、相关度标签、
+类型筛选、全选、低相关结果折叠），和右侧工作台勾选状态同步；学习计划以时间线展示。点评新增
+`relevance`（1-5，越界会被夹住）并按相关度排序、前端预选最多 3 个高相关资源；检索规划的 prompt 改成
+「2-5 个关键词」（之前生成长句，YouTube 搜出大量无关视频）；点评时用户的追问回答优先于（模拟的）
+用户画像。YouTube 标题/简介做了 HTML 反转义。所有动态文本都做了转义。桌面端核查：1440/1280 三栏，
+≤1240 工作台变抽屉（修了原来宽屏也会显示遮罩的 bug），≤900 隐藏侧栏；首页 `index.html` 的功能入口
+改成样式化导航，≤1180 时工作台改为可打开的抽屉（原来直接消失）。测试 69/69（新增 6 个；
+`test_onboarding.py` 显式钉死 mock，因为 `.env` 已经默认走真实渠道）。用 headless Chrome 跑过真实
+端到端流程（1440 和 1100 两种宽度），每次约 3 次 YouTube search.list（300 配额单位）+ 4 次 DeepSeek 调用。
 
 前端重构：使用 ui-ux-pro-max 指导材料库/练习工作区布局，新增材料搜索、统计概览、草稿恢复、答题进度、错题筛选与答案对照。独立 learning.css，无新前端依赖；浏览器实测出题、草稿刷新恢复、提交与筛选，51 项回归测试通过。
 
@@ -67,7 +126,7 @@ Data API**（`search.list`，免费配额按单位计费）作为第二个真实
 
 ```
 # 1) Onboarding 最小链路（本次新增，LangChain 实现）
-POST /api/onboarding/start {goal}
+POST /api/onboarding/start {goal}      # 另有 /start/stream、/clarify/stream、/select/stream：NDJSON 流，实时推送工具调用事件（前端用的是流式版）
   → api/onboarding.py → services/onboarding.py (OnboardingService, 会话存内存字典)
       ClarifierAgent 判断是否需要追问（最多 1 轮）
         │ 够 → RecommenderAgent：
@@ -147,7 +206,7 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 | DeepSeek key | ✅ 存在本地 `backend/.env`（chmod 600，git-ignored），已用真实调用验证 |
 | Apify API token | ✅ 存在本地 `backend/.env`（chmod 600，git-ignored）。actor 已换成 `vulnv/xiaohongshu-scraper`，免费账号真的能用，但每天 10 条结果全局配额，已实测用尽过一次 |
 | YouTube API key | ✅ 存在本地 `backend/.env`（chmod 600，git-ignored），已用真实调用验证，免费每日配额 |
-| `EXTERNAL_RETRIEVAL_PROVIDER` 本地默认 | 仍是 `mock`，没有改成真实渠道——避免日常开发/测试意外消耗 Apify 配额或 YouTube 配额 |
+| `EXTERNAL_RETRIEVAL_PROVIDER` 本地默认 | 2026-11-22 起改为 `youtube`（真实，每次规划约 300 配额单位，命中本地缓存不耗配额）；测试里显式设成 mock，不受影响。想离线开发就临时改回 `mock` |
 | gh CLI | ❌ 没有安装，PR 要在 GitHub 网页上创建 |
 | 服务器 | ❌ 用户还没提供；配置方法见 `docs/server-setup.md` |
 
@@ -177,13 +236,17 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 3. ~~前端还没有 onboarding 页面~~ **已完成**：`frontend/onboarding.html`，路由 `/onboarding`，
    详见上方"当前状态"一节和 `docs/design-reference/`。后续可以再打磨细节（比如追问环节改成
    逐条输入而不是整段换行回答、推荐卡片的视觉样式）。
-4. Onboarding 持久化：会话目前在内存字典里，重启丢失。
-5. `search_user_context` 仍是模拟实现，待接入真实的用户画像/学习记录。
-6. 体验优化：真实模型的一次请求要几十秒甚至几分钟，可以改成异步任务或流式输出（SSE），
-   `frontend/onboarding.html` 目前是同步等待，没有任何加载态以外的反馈。
-7. 学习方向：无依赖步骤并行执行、给 Executor/Recommender 接更多工具、层级规划、统计 token 和
+4. Onboarding 追问/推荐阶段的会话（`_SESSIONS`）仍在内存字典里，重启丢失；**最终产出的计划
+   已经不受影响**——`select()` 后自动持久化进 `study_plan`，见上方"当前状态"。
+5. `search_user_context` 仍是模拟实现，待接入真实的用户画像/学习记录（工作台辅导的 `TutorAgent`
+   目前也只读 `study_plan` 里的目标/进度，没有接这份画像）。
+6. ~~体验优化：流式输出~~ **已完成（工具调用级别）**：`*/stream` 接口实时推送每个工具的调用状态；
+   还没做的是模型 token 级的流式输出（点评那一步真实耗时约 7-10s）。
+7. ~~学习工作台还是演示数据，没有接入真实计划~~ **已完成**：见上方"当前状态"一节。后续可以
+   再打磨：真实计时器（目前靠手动确认用时）、可拖拽调整日期的日程 UI、辅导中途触发材料出题。
+8. 学习方向：无依赖步骤并行执行、给 Executor/Recommender 接更多工具、层级规划、统计 token 和
    耗时、追问轮数做成可配置、`resources` 表接入更多来源。
-8. 服务器：用户提供 IP 和用户名后，按 `docs/server-setup.md` 部署，用 Claude 桌面应用的 SSH 会话直接操作服务器。
+9. 服务器：用户提供 IP 和用户名后，按 `docs/server-setup.md` 部署，用 Claude 桌面应用的 SSH 会话直接操作服务器。
 
 ## 7. 开发日志
 
@@ -198,6 +261,9 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 | 2026-11-20 | 另一位组员在 `main` 上新增了独立的材料练习功能（`3a1f571`）：材料提取链 + 两个 LangChain Agent，支持上传、现场出题、AI 判分，新增 `/learning` 页面和四张表，复用 `resources` 表（`source="upload"`）。详见 `docs/LEARNING_FEATURE_IMPLEMENTATION.md`。本会话没有参与这部分开发，只是同步到了最新 main。 |
 | 2026-11-21 | 从最新 `main`（含材料练习功能）切出新分支 `feat/apify-vulnv-youtube-sources`。**换了一个 Apify actor**：用户提供了 `vulnv/xiaohongshu-scraper`，改用官方 `apify-client` SDK（替换第一版手写的 `requests` 调用）。实测该账号免费计划下**真的能拿到数据**（第一次调用返回 10 条真实笔记，花费 `$0.04`），但有"每天 10 条结果"的全局配额，第三次调用（含和 YouTube 一起的组合调用）就已用尽，返回 0 条但不报错。新增 **YouTube Data API** 渠道（`youtube.py`，`requests` 直接调 `search.list`），真实调用验证过，返回 5 个真实视频，消耗免费配额（非金钱）。把 `resource_cache.py` 从"小红书专属"重构成通用缓存层（`CacheableItem` + `search_with_cache()`），`retrieval.py` 的 `EXTERNAL_RETRIEVAL_PROVIDER` 改成逗号分隔、支持多渠道聚合；新增 `external_errors.py` 统一错误基类，`api/onboarding.py` 一并捕获为 502。新增 12 个测试（共 63/63 通过，全部 mock，不花钱不耗配额）。把 `docs/APIFY_XHS.md` 重命名/重写为 `docs/EXTERNAL_RESOURCES.md`（两个渠道一起写）。确认前端目前没有 onboarding 页面可以接这两个渠道。Apify token 和 YouTube key 都只存在本地 `backend/.env`，未提交。|
 | 2026-11-21 | 补上 Onboarding 前端页面。用户转发了一份本地孤立文件 `ai-study-agent.html`（从未进过 git），是一份和 Onboarding 流程几乎一样但完全写死假数据的聊天式 UI 原型。沿用其界面外壳（聊天记录 + 右侧工作台抽屉），把假逻辑换成真实调用，新增 `frontend/onboarding.html` + `GET /onboarding` 路由 + 侧边栏入口链接；去掉了原型里没有对应后端数据的"日程"/"进度"标签页，只留"资料"（可勾选的推荐资源）和"计划"。原型存档到 `docs/design-reference/ai-study-agent.html`，根目录重复文件已删除。用 `LLM_PROVIDER=mock EXTERNAL_RETRIEVAL_PROVIDER=mock` 在本机起了开发服务器，手动点击验证了完整流程（追问→勾选资源→生成计划），确认可用后停止了服务。|
+
+| 2026-11-22 | Onboarding 改走真实 DeepSeek + YouTube（`.env` 的 `EXTERNAL_RETRIEVAL_PROVIDER=youtube`）。新增 `progress.py`（`tool_call()` 工具调用事件）和 3 个 NDJSON 流式接口；Clarifier 输出 `question_options`；点评输出 `relevance` 并排序；检索规划 prompt 改为短关键词；YouTube 文本 HTML 反转义；推荐时同一视频跨 query 去重。前端 `onboarding.html` 重写（工具调用动画、可点选追问、资源卡片网格、计划时间线、抽屉遮罩 bug 修复），`index.html` 导航入口美化 + 窄屏抽屉。新增 `tests/test_onboarding_stream.py`，`test_onboarding.py` 钉死 mock，69/69 通过。headless Chrome 跑通真实端到端流程。开发服务器在 Claude 桌面应用的终端标签页里运行。|
+| 2026-11-22 | 把学习规划接入学习工作台：新增 `study_plan` 持久化层（`models/schemas/services/api/study_plan.py` + `agents/workbench/tutor.py`），`onboarding.select()` 生成计划后自动 `adopt_plan()`；`schedule_steps()` 用 Kahn 拓扑排期；`GoalPlannerAgent.PlanStep` 加 `estimated_minutes`。`index.html` 从演示稿改成真实仪表盘（今日安排可勾选/确认用时、总体进度单条真实完成率、近 7 天专注时长图表、真实笔记），左侧对话接入真实 `TutorAgent`（mock 分支 + `llm_factory.structured()`，和 onboarding 三个 agent 同一种写法），用 `/api/study-plan/tutor/messages/stream` 复用工具调用动画。顺手把 `llm_factory.py`/`progress.py` 挪出 `agents/onboarding/`（本来就是通用的），抽出 `api/streaming.py`（NDJSON 流式样板）和 `frontend/js/agent-stream.js`（前端流式+动画逻辑），两个页面共用，不再各自维护一份。新增 18 个测试（共 87/87 通过，mock，覆盖调度算法/落库聚合/步骤完成取消/TutorAgent mock/API 404/打通点回归）。headless Chrome 验证了真实 DeepSeek 端到端（含一次真实踩坑并修复：计划存在但还没聊过天时，误复用了"没有生效计划"的空态文案，已改成专门的"计划已就绪，开始学习吧"提示）。开发服务器在终端标签页运行，用户可直接访问 http://127.0.0.1:8000 测试。|
 
 ## 8. 新对话开场提示词（可以直接复制）
 

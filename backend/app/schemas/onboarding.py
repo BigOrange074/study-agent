@@ -10,6 +10,10 @@ class ClarificationCheck(BaseModel):
     normalized_goal: str = Field(description="结合原始输入和已有问答整理后的清晰学习目标")
     needs_clarification: bool = Field(description="是否还需要向用户追问")
     questions: list[str] = Field(default_factory=list, description="最多 3 个需要用户补充的问题")
+    question_options: list[list[str]] = Field(
+        default_factory=list,
+        description="与 questions 一一对应：每个问题给出 2-4 个简短的候选答案（每个不超过 12 个字），方便用户直接点选",
+    )
 
 
 # ---- Search planning & retrieval ----------------------------------------
@@ -52,6 +56,7 @@ class ResourceOption(BaseModel):
     url: str
     key_points: list[str]
     reason: str
+    relevance: int = Field(default=3, ge=1, le=5, description="与学习目标的相关度 1-5，前端据此排序并折叠低相关结果")
 
 
 class CandidateAnnotation(BaseModel):
@@ -60,6 +65,10 @@ class CandidateAnnotation(BaseModel):
     resource_id: str
     key_points: list[str] = Field(description="2-3 条关于该资源的关键信息")
     reason: str = Field(description="结合用户上下文，为什么推荐或不推荐这个资源")
+    relevance: int = Field(
+        default=3,
+        description="该资源与学习目标的相关度：5=非常契合，3=可作补充，1=基本无关（如关键词误匹配）",
+    )
 
 
 class AnnotationResult(BaseModel):
@@ -80,6 +89,7 @@ class PlanStep(BaseModel):
     description: str
     depends_on: list[int] = Field(default_factory=list)
     resource_ref: str | None = Field(default=None, description="关联的 option_id，如果该步骤围绕某个资源展开")
+    estimated_minutes: int = Field(default=45, ge=5, le=600, description="完成这一步大约需要多少分钟，用于排进工作台日程")
 
 
 class LearningPlan(BaseModel):
@@ -109,6 +119,8 @@ class ClarifyStageResponse(BaseModel):
     session_id: str
     stage: str = "clarify"
     questions: list[str]
+    # 与 questions 一一对应的候选答案，前端渲染成可点选的选项；可能为空或长度不足，前端需兼容。
+    question_options: list[list[str]] = Field(default_factory=list)
 
 
 class RecommendStageResponse(BaseModel):

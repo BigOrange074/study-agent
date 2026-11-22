@@ -11,7 +11,11 @@ from app.agents.onboarding.retrieval import search_external_resources, search_us
 from app.main import app
 from app.services.onboarding import OnboardingError, OnboardingService
 
+# backend/.env 里可能配置了真实渠道（deepseek / youtube），这里显式钉死成 mock，保证测试不花钱、不耗配额。
+_MOCK_ENV = {"LLM_PROVIDER": "mock", "EXTERNAL_RETRIEVAL_PROVIDER": "mock"}
 
+
+@patch.dict(os.environ, _MOCK_ENV)
 class RetrievalMockTests(unittest.TestCase):
     def test_user_context_search_returns_profile_snippet(self):
         result = search_user_context("学习 Python")
@@ -26,6 +30,7 @@ class RetrievalMockTests(unittest.TestCase):
             self.assertTrue(item.resource_id)
 
 
+@patch.dict(os.environ, _MOCK_ENV)
 class ClarifierAgentTests(unittest.TestCase):
     def test_asks_when_missing_time_or_level(self):
         check = ClarifierAgent("mock").check("我想学 Python", [])
@@ -43,6 +48,7 @@ class ClarifierAgentTests(unittest.TestCase):
         self.assertIn("零基础", check.normalized_goal)
 
 
+@patch.dict(os.environ, _MOCK_ENV)
 class RecommenderAgentTests(unittest.TestCase):
     def test_recommend_merges_facts_from_retrieval_with_llm_commentary(self):
         result = RecommenderAgent("mock").recommend("零基础学 Python 数据分析", [])
@@ -53,6 +59,7 @@ class RecommenderAgentTests(unittest.TestCase):
             self.assertTrue(option.reason)
 
 
+@patch.dict(os.environ, _MOCK_ENV)
 class GoalPlannerAgentTests(unittest.TestCase):
     def test_plan_references_selected_resources(self):
         options = RecommenderAgent("mock").recommend("零基础学 Python", []).options[:2]
@@ -62,6 +69,7 @@ class GoalPlannerAgentTests(unittest.TestCase):
         self.assertEqual(refs, {o.option_id for o in options})
 
 
+@patch.dict(os.environ, _MOCK_ENV)
 class OnboardingServiceTests(unittest.TestCase):
     def test_full_pipeline_with_clarification_round(self):
         service = OnboardingService("mock")
@@ -94,6 +102,7 @@ class OnboardingServiceTests(unittest.TestCase):
             OnboardingService("mock").clarify("no-such-session", ["x"])
 
 
+@patch.dict(os.environ, _MOCK_ENV)
 class OnboardingApiTests(unittest.TestCase):
     def test_full_pipeline_through_http(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -118,6 +127,12 @@ class OnboardingApiTests(unittest.TestCase):
                 body = plan_response.json()
                 self.assertEqual(body["stage"], "plan")
                 self.assertEqual(body["plan"]["selected_options"], [option_id])
+
+                # 生成计划后应自动落地为工作台的「当前生效计划」（study_plan 模块，见 test_study_plan.py）。
+                active = client.get("/api/study-plan/active").json()
+                self.assertIsNotNone(active)
+                self.assertEqual(active["goal"], clarified["normalized_goal"])
+                self.assertEqual(active["total_count"], len(body["plan"]["steps"]))
 
                 missing = client.post(
                     "/api/onboarding/clarify", json={"session_id": "nope", "answers": ["x"]}
