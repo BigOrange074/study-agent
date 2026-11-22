@@ -10,7 +10,7 @@ class KnowledgeDraft(BaseModel):
 
 
 class Extraction(BaseModel):
-    points: list[KnowledgeDraft] = Field(min_length=1, max_length=20)
+    points: list[KnowledgeDraft] = Field(min_length=1)
 
 
 class Question(BaseModel):

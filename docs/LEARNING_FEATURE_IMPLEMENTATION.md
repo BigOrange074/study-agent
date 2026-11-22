@@ -89,7 +89,7 @@ sample_knowledge 工具将 practice_guidance 一起返回给练习 Agent。该�
 实现：`ChatPromptTemplate | ChatOpenAI.with_structured_output(Extraction, method="function_calling")`。
 它是固定输入输出的单次结构化模型调用，没有 Agent 工具调用循环。
 
-Prompt 要求：仅依据原文提取可独立练习的知识点，建议 3～12 个，短材料可更少；包含名称、解释和原语言引用，不翻译或改写引用。Schema 允许 1～20 个知识点。
+Prompt 要求：仅依据原文提取可独立练习的知识点，按实际内容覆盖各章节、合并重复概念，不预设数量。Schema 要求至少一个知识点，不设数量上限；实际输出仍受模型上下文、输出长度和请求超时影响。每点包含名称、解释和原语言引用，不翻译或改写引用。
 引用只差排版空白时会映射回原文片段；其余差异目前不阻止入库，界面显示模型引用供核对，因此不能将所有引用视为已严格验证的原文。
 
 ### 4.2 练习 Agent（内部角色名 `quiz`）

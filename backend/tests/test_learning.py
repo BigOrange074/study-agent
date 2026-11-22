@@ -13,6 +13,19 @@ from fastapi.testclient import TestClient
 
 
 class LearningTests(unittest.TestCase):
+    def test_extraction_accepts_and_persists_more_than_twenty_points(self):
+        from app.schemas.learning import Extraction
+
+        data = {"points": [
+            {"name": f"知识点{i}", "explanation": "说明", "evidence": "return 返回值。"}
+            for i in range(30)
+        ]}
+        validated = Extraction.model_validate(data).model_dump()
+        with patch("app.services.learning.extract_knowledge", return_value=(validated, [])):
+            result = learning.extract(self.resource["id"])
+        self.assertEqual(len(result["points"]), 30)
+        self.assertEqual(len(learning.points(self.resource["id"])), 30)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.env = patch.dict(
