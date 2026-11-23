@@ -1,5 +1,9 @@
 # 开发交接文档（HANDOFF）
 
+2026-11-23：工作台侧栏增加历史计划列表，卡片右上角悬停/键盘聚焦显示置顶和删除图标；触屏常显。置顶按时间优先排序、可取消且不改变当前选中计划。点击卡片切换当前计划并恢复对应进度和聊天。新增 GET `/api/study-plan/plans`、POST `/plans/{id}/pin`、POST `/plans/{id}/activate`、DELETE `/plans/{id}`（后三者均带 `/api/study-plan` 前缀）。删除经前端确认，外键级联删除本计划步骤、笔记及聊天；删除当前计划后按列表顺序选择下一份，删空显示引导。启动时兼容升级旧数据库，新增 `study_plans.pinned_at`，保留已有记录。沿用本地 `codex/enable-deepseek-youtube` 分支及此前模型配置。98 项离线测试通过；独立测试库 + 无界面 Edge 验证悬停、置顶刷新保持、切换聊天、取消/确认删除、取消置顶及删空状态，无页面错误。未提交或推送。
+
+2026-11-23：分支 `codex/enable-deepseek-youtube` 按用户要求开启本地真实调用：git-ignored 的 `backend/.env` 设置 `LLM_PROVIDER=deepseek`、`EXTERNAL_RETRIEVAL_PROVIDER=youtube`，保留已有密钥。材料练习及共享 LangChain 模型工厂显式关闭 thinking，以兼容强制 tool_choice，修复此前 DeepSeek 400。自编 Python 短文本验证两个 DeepSeek 结构化入口成功；临时数据库验证 YouTube 实时返回 5 条视频，未发送用户材料。YouTube 5 项测试通过；无提交或推送。
+
 2026-11-23：新增独立学习画像 Agent，分支 feat/learning-profile-agent。POST /api/learning-profile 支持整体、字符串或列表领域查询；五个只读工具自主检索真实材料、练习及计划活动，响应带短证据编号及原始来源。默认模拟画像与既有规划调用保持原状。全量92项测试通过，真实领域画像成功；详见 LEARNING_PROFILE.md。scenario.html 仍是此前未提交的独立试玩文件。
 
 2026-11-22：分支 feat/learning-history-tools 增加 get_learning_history，只读当前知识点最近五次已评分记录，两个 Agent 共享；轮次保存历史快照及 graded_at，旧记录明确使用创建时间近似。材料练习12项通过，真实两轮30.95秒；全量89项有5项原工作台日期断言失败（本地日期与UTC差异）。未提交推送。详见整体实现文档“知识点历史记忆工具”。

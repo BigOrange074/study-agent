@@ -53,6 +53,8 @@ def get_model():
         api_key=settings["api_key"],
         base_url=settings["base_url"],
         temperature=0.2,
+        # Forced tool_choice is not supported by DeepSeek thinking mode.
+        extra_body={"thinking": {"type": "disabled"}},
         timeout=90,
         max_retries=0,
     )

@@ -46,6 +46,7 @@ class ActivePlanView(BaseModel):
     goal: str
     summary: str
     created_at: str
+    pinned: bool = False
     steps: list[PersistedStep]
     today_tasks: list[PersistedStep]
     notes: list[PlanNote]
@@ -53,6 +54,20 @@ class ActivePlanView(BaseModel):
     completed_count: int
     total_count: int
     overall_percent: int
+
+
+class PlanSummary(BaseModel):
+    id: int
+    goal: str
+    status: str
+    pinned: bool
+    completed_count: int
+    total_count: int
+    overall_percent: int
+
+
+class PinPlanRequest(BaseModel):
+    pinned: bool
 
 
 class CompleteStepRequest(BaseModel):

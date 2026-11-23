@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS study_plans (
     goal TEXT NOT NULL,
     summary TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    pinned_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS study_plan_steps (
