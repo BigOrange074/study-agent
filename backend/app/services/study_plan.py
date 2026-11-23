@@ -2,7 +2,7 @@
 
 同一时间只有一条 status='active' 的计划（见 models/study_plan.py）；onboarding 的
 OnboardingService.select() 生成计划后会调用这里的 adopt_plan()，工作台首页只读
-get_active_plan_view() 这一条，不碰 onboarding 的会话状态。
+get_active_plan_view() 这一条；历史计划可切换、置顶和删除，不碰 onboarding 的会话状态。
 """
 import json
 import sqlite3
@@ -12,7 +12,7 @@ from app.agents.progress import tool_call
 from app.agents.workbench import TutorAgent
 from app.db import get_connection
 from app.schemas.onboarding import LearningPlan, PlanStep, ResourceOption
-from app.schemas.study_plan import ActivePlanView, ChatMessage, DayFocus, PersistedStep, PlanNote, TutorTurn
+from app.schemas.study_plan import ActivePlanView, ChatMessage, DayFocus, PersistedStep, PlanNote, PlanSummary, TutorTurn
 
 _WEEKDAY_LABELS = ["一", "二", "三", "四", "五", "六", "日"]  # date.weekday(): 0=周一
 
@@ -103,6 +103,60 @@ def _row_to_step(row: sqlite3.Row) -> PersistedStep:
     )
 
 
+def list_plans() -> list[PlanSummary]:
+    """Pinned plans first (latest pin first), then newest plans; selection is independent."""
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT p.id, p.goal, p.status, p.pinned_at, COUNT(s.id) AS total_count,
+                   SUM(CASE WHEN s.status = 'done' THEN 1 ELSE 0 END) AS completed_count
+            FROM study_plans p LEFT JOIN study_plan_steps s ON s.plan_id = p.id
+            GROUP BY p.id
+            ORDER BY p.pinned_at IS NOT NULL DESC, p.pinned_at DESC, p.id DESC
+        """).fetchall()
+    return [PlanSummary(
+        id=r["id"], goal=r["goal"], status=r["status"], pinned=r["pinned_at"] is not None,
+        completed_count=r["completed_count"], total_count=r["total_count"],
+        overall_percent=round(r["completed_count"] / r["total_count"] * 100) if r["total_count"] else 0,
+    ) for r in rows]
+
+
+def _require_plan(connection, plan_id: int) -> sqlite3.Row:
+    row = connection.execute("SELECT * FROM study_plans WHERE id = ?", (plan_id,)).fetchone()
+    if row is None:
+        raise StudyPlanError(f"计划不存在: {plan_id}")
+    return row
+
+
+def pin_plan(plan_id: int, pinned: bool) -> None:
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = _require_plan(connection, plan_id)
+        # Repeated requests preserve ordering instead of updating the timestamp.
+        timestamp = (row["pinned_at"] or _now()) if pinned else None
+        connection.execute("UPDATE study_plans SET pinned_at = ? WHERE id = ?", (timestamp, plan_id))
+
+
+def activate_plan(plan_id: int) -> None:
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        _require_plan(connection, plan_id)
+        connection.execute("UPDATE study_plans SET status = 'archived' WHERE status = 'active'")
+        connection.execute("UPDATE study_plans SET status = 'active' WHERE id = ?", (plan_id,))
+
+
+def delete_plan(plan_id: int) -> None:
+    """Delete child records via foreign keys; choose the first remaining plan if active."""
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = _require_plan(connection, plan_id)
+        connection.execute("DELETE FROM study_plans WHERE id = ?", (plan_id,))
+        if row["status"] == "active":
+            next_plan = connection.execute("""SELECT id FROM study_plans
+                ORDER BY pinned_at IS NOT NULL DESC, pinned_at DESC, id DESC LIMIT 1""").fetchone()
+            if next_plan:
+                connection.execute("UPDATE study_plans SET status = 'active' WHERE id = ?", (next_plan["id"],))
+
+
 def _active_plan_row(connection) -> sqlite3.Row | None:
     return connection.execute(
         "SELECT * FROM study_plans WHERE status = 'active' ORDER BY id DESC LIMIT 1"
@@ -158,6 +212,7 @@ def get_active_plan_view() -> ActivePlanView | None:
     total = len(steps)
     return ActivePlanView(
         id=plan_id, goal=plan_row["goal"], summary=plan_row["summary"], created_at=plan_row["created_at"],
+        pinned=plan_row["pinned_at"] is not None,
         steps=steps, today_tasks=today_tasks, notes=notes, week_focus=_week_focus(completed, today),
         completed_count=len(completed), total_count=total,
         overall_percent=round(len(completed) / total * 100) if total else 0,

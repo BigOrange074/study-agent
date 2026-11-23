@@ -1,7 +1,7 @@
 """学习工作台：读当前生效计划、勾选/取消完成步骤、和 TutorAgent 对话。
 
 计划本身只能通过 /api/onboarding/select 生成（见 services/onboarding.py 的 adopt_plan 调用），
-这里不提供创建/删除计划的接口。挂在 /api/study-plan 下，和已有的 /api/planning/run
+这里提供历史计划列表、切换、置顶和删除。挂在 /api/study-plan 下，和已有的 /api/planning/run
 （Planner/Executor/Critic 循环，另一套东西）区分开。
 """
 from fastapi import APIRouter, HTTPException
@@ -9,7 +9,7 @@ from fastapi.responses import StreamingResponse
 
 from app.agents.llm import LLMError
 from app.api.streaming import make_stream_endpoint
-from app.schemas.study_plan import ActivePlanView, ChatMessage, CompleteStepRequest, TutorMessageRequest, TutorTurn
+from app.schemas.study_plan import ActivePlanView, ChatMessage, CompleteStepRequest, PinPlanRequest, PlanSummary, TutorMessageRequest, TutorTurn
 from app.services import study_plan as service
 from app.services.study_plan import StudyPlanError
 
@@ -21,6 +21,38 @@ _ERROR_MAP = {StudyPlanError: 404, LLMError: 502}
 @router.get("/study-plan/active", response_model=ActivePlanView | None)
 def get_active_plan():
     """当前没有生效计划时返回 null，前端据此展示「去 /onboarding 生成一份」的空态。"""
+    return service.get_active_plan_view()
+
+
+@router.get("/study-plan/plans", response_model=list[PlanSummary])
+def list_plans():
+    return service.list_plans()
+
+
+@router.post("/study-plan/plans/{plan_id}/pin", response_model=list[PlanSummary])
+def pin_plan(plan_id: int, request: PinPlanRequest):
+    try:
+        service.pin_plan(plan_id, request.pinned)
+    except StudyPlanError as error:
+        raise HTTPException(404, str(error)) from error
+    return service.list_plans()
+
+
+@router.post("/study-plan/plans/{plan_id}/activate", response_model=ActivePlanView)
+def activate_plan(plan_id: int):
+    try:
+        service.activate_plan(plan_id)
+    except StudyPlanError as error:
+        raise HTTPException(404, str(error)) from error
+    return service.get_active_plan_view()
+
+
+@router.delete("/study-plan/plans/{plan_id}", response_model=ActivePlanView | None)
+def delete_plan(plan_id: int):
+    try:
+        service.delete_plan(plan_id)
+    except StudyPlanError as error:
+        raise HTTPException(404, str(error)) from error
     return service.get_active_plan_view()
 
 

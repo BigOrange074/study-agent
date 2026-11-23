@@ -99,6 +99,68 @@ class StudyPlanServiceTests(unittest.TestCase):
         self.assertEqual(view.goal, "学 Go")
         self.assertNotEqual(view.id, first_id)
 
+    def test_pin_order_survives_reload_and_does_not_change_active_plan(self):
+        first = self._adopt(goal="旧计划")
+        second = self._adopt(goal="新计划")
+        self.assertEqual([p.id for p in service.list_plans()], [second, first])
+        service.pin_plan(first, True)
+        init_database()
+        self.assertEqual([p.id for p in service.list_plans()], [first, second])
+        self.assertTrue(service.list_plans()[0].pinned)
+        self.assertEqual(service.get_active_plan_view().id, second)
+        service.pin_plan(first, True)
+        service.pin_plan(first, False)
+        self.assertEqual([p.id for p in service.list_plans()], [second, first])
+
+    def test_switch_restores_each_plans_progress_and_chat(self):
+        first = self._adopt(goal="旧计划")
+        step = service.get_active_plan_view().steps[0]
+        service.complete_step(step.id, 18)
+        service.send_tutor_message("旧计划的问题")
+        second = self._adopt(goal="新计划")
+        self.assertEqual(service.list_tutor_messages(), [])
+        service.activate_plan(first)
+        self.assertEqual(service.get_active_plan_view().completed_count, 1)
+        self.assertEqual(service.get_active_plan_view().steps[0].actual_minutes, 18)
+        self.assertEqual(service.list_tutor_messages()[0].text, "旧计划的问题")
+        service.activate_plan(second)
+        self.assertEqual(service.get_active_plan_view().completed_count, 0)
+
+    def test_delete_cascades_and_selects_first_remaining_then_empty(self):
+        from app.db import get_connection
+
+        first = self._adopt(goal="置顶计划")
+        second = self._adopt(goal="另一历史计划")
+        current = self._adopt(goal="删除的计划")
+        service.send_tutor_message("删除这份聊天")
+        with get_connection() as connection:
+            connection.execute(
+                "INSERT INTO study_plan_notes (plan_id,text,created_at) VALUES (?,?,?)",
+                (current, "删除笔记", "2026-11-23"),
+            )
+        service.pin_plan(first, True)
+        service.delete_plan(current)
+        self.assertEqual(service.get_active_plan_view().id, first)
+        with get_connection() as connection:
+            for table in ("study_plan_steps", "study_plan_notes", "study_plan_messages"):
+                self.assertEqual(connection.execute(
+                    f"SELECT COUNT(*) FROM {table} WHERE plan_id=?", (current,)
+                ).fetchone()[0], 0)
+        service.delete_plan(second)
+        self.assertEqual(service.get_active_plan_view().id, first)
+        service.delete_plan(first)
+        self.assertIsNone(service.get_active_plan_view())
+        self.assertEqual(service.list_plans(), [])
+
+    def test_unknown_plan_operations_preserve_selection(self):
+        plan_id = self._adopt()
+        for operation in (lambda: service.pin_plan(99999, True),
+                          lambda: service.activate_plan(99999),
+                          lambda: service.delete_plan(99999)):
+            with self.assertRaises(StudyPlanError):
+                operation()
+            self.assertEqual(service.get_active_plan_view().id, plan_id)
+
     def test_complete_step_updates_progress_and_week_focus(self):
         self._adopt()
         step_id = service.get_active_plan_view().today_tasks[0].id
@@ -186,6 +248,25 @@ class StudyPlanApiTests(unittest.TestCase):
         with TestClient(app) as client:
             response = client.post("/api/study-plan/steps/99999/complete")
             self.assertEqual(response.status_code, 404)
+
+    def test_plan_management_endpoints(self):
+        with TestClient(app) as client:
+            ids = [service.adopt_plan(goal, LearningPlan(
+                goal=goal, summary=goal, selected_options=[], steps=[_step(1)]
+            ), {}) for goal in ("first", "second")]
+            self.assertEqual(len(client.get("/api/study-plan/plans").json()), 2)
+            response = client.post(f"/api/study-plan/plans/{ids[0]}/pin", json={"pinned": True})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()[0]["id"], ids[0])
+            response = client.post(f"/api/study-plan/plans/{ids[0]}/activate")
+            self.assertEqual(response.json()["id"], ids[0])
+            self.assertTrue(response.json()["pinned"])
+            self.assertEqual(client.delete(f"/api/study-plan/plans/{ids[0]}").json()["id"], ids[1])
+            self.assertIsNone(client.delete(f"/api/study-plan/plans/{ids[1]}").json())
+            for path, method, body in (("pin", "post", {"pinned": True}),
+                                       ("activate", "post", None), ("", "delete", None)):
+                url = "/api/study-plan/plans/99999" + (f"/{path}" if path else "")
+                self.assertEqual(client.request(method, url, json=body).status_code, 404)
 
     def test_tutor_endpoints_404_without_active_plan(self):
         with TestClient(app) as client:

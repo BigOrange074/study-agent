@@ -68,6 +68,22 @@ a { color: inherit; }
 .current-plan .cp-pct span { font-size: 10.5px; color: var(--muted); }
 .current-plan .track { margin-top: 6px; height: 4px; border-radius: 2px; background: #eceff7; overflow: hidden; }
 .current-plan .fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width .35s ease; }
+#currentPlanCard { overflow-y: auto; min-height: 0; padding-bottom: 8px; }
+.current-plan { position: relative; }
+.current-plan.selected { border-color: #c3d2f7; background: #fcfdff; }
+.cp-open { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; }
+.current-plan .cp-label { padding-right: 62px; min-height: 20px; }
+.cp-actions { position: absolute; right: 8px; top: 7px; display: flex; gap: 3px; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.current-plan:hover .cp-actions, .current-plan:focus-within .cp-actions { opacity: 1; pointer-events: auto; }
+.cp-action { display: grid; place-items: center; width: 27px; height: 27px; padding: 5px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+.cp-action svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.cp-action:hover, .cp-action[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.cp-action.delete:hover { background: var(--err-soft); color: var(--err); }
+.cp-action:disabled, .cp-open:disabled { cursor: wait; }
+.cp-action:disabled { opacity: .45; }
+.cp-status { margin-left: 4px; color: var(--accent); }
+.plan-error { margin: 4px 12px; font-size: 11px; color: var(--err); line-height: 1.6; }
+@media (hover: none) { .cp-actions { opacity: 1; pointer-events: auto; } }
 
 .sidebar-spacer { flex: 1; }
 .side-foot { border-top: 1px solid var(--line); padding: 12px 16px 14px; font-size: 11px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
@@ -283,6 +299,7 @@ textarea::placeholder { color: var(--faint); }
     </nav>
     <div class="nav-label">当前计划</div>
     <div id="currentPlanCard"></div>
+    <div class="plan-error" id="planError" role="status" aria-live="polite"></div>
     <div class="sidebar-spacer"></div>
     <div class="side-foot">
       <div class="row"><span><span class="dot" id="healthDot"></span>后端</span><b id="healthText">检测中…</b></div>
@@ -335,6 +352,15 @@ $("detailDate").textContent = new Date().toLocaleDateString("zh-CN", { month: "l
 let view = null;     // 当前的 ActivePlanView（null = 还没有生效计划）
 let today = null;    // view.week_focus 里 is_today 的那条日期（YYYY-MM-DD），避免本地/服务端时区不一致
 let busy = false;
+let plans = [];
+let planBusy = false;
+let stepBusy = false;
+
+function syncPlanControls() {
+  $("currentPlanCard").querySelectorAll("button").forEach(button => { button.disabled = busy || planBusy || stepBusy; });
+  sendEl.disabled = busy || planBusy || !view;
+  inputEl.disabled = planBusy || !view;
+}
 
 function fmtMinutes(min) {
   const h = Math.floor(min / 60), m = min % 60;
@@ -499,6 +525,7 @@ function bindScheduleEvents() {
 }
 
 function onTickClick(stepId) {
+  if (planBusy || stepBusy) return;
   const step = view.steps.find(s => s.id === stepId);
   if (!step) return;
   if (step.status === "done") { reopenStep(stepId); return; }
@@ -518,44 +545,101 @@ function onTickClick(stepId) {
   slot.querySelector(".cancel").addEventListener("click", () => { slot.innerHTML = ""; });
 }
 
-async function api(path, body) {
-  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+async function api(path, body, method = "POST") {
+  const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || `请求失败（HTTP ${res.status}）`);
   return data;
 }
 
 async function completeStep(stepId, actualMinutes) {
+  if (planBusy || stepBusy) return;
+  stepBusy = true;
+  syncPlanControls();
   try {
     view = await api(`/api/study-plan/steps/${stepId}/complete`, actualMinutes ? { actual_minutes: actualMinutes } : {});
     renderDetail();
+    await refreshPlanView();
   } catch (err) {
     addText(`标记完成失败：${err.message}`, "ai", "err");
+  } finally {
+    stepBusy = false;
+    syncPlanControls();
   }
 }
 async function reopenStep(stepId) {
+  if (planBusy || stepBusy) return;
+  stepBusy = true;
+  syncPlanControls();
   try {
     view = await api(`/api/study-plan/steps/${stepId}/reopen`);
     renderDetail();
+    await refreshPlanView();
   } catch (err) {
     addText(`取消完成失败：${err.message}`, "ai", "err");
+  } finally {
+    stepBusy = false;
+    syncPlanControls();
   }
 }
 
 /* ================= 左侧「当前计划」卡片 ================= */
 function renderCurrentPlanCard() {
   const el = $("currentPlanCard");
-  if (!view) {
+  if (!plans.length) {
     el.innerHTML = `<div class="current-plan"><div class="cp-label">暂无生效计划</div><div class="cp-goal" style="color:var(--muted);font-weight:500">去「学习规划」生成一份</div></div>`;
     return;
   }
-  el.innerHTML = `
-    <div class="current-plan">
-      <div class="cp-label">目标</div>
-      <div class="cp-goal">${esc(view.goal)}</div>
-      <div class="cp-pct"><b>${view.overall_percent}%</b><span>${view.completed_count} / ${view.total_count} 步</span></div>
-      <div class="track"><div class="fill" style="width:${view.overall_percent}%"></div></div>
-    </div>`;
+  const pinIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l-1 6 4 4v2H5v-2l4-4-1-6Z"/><path d="M12 15v6"/></svg>`;
+  const deleteIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>`;
+  el.innerHTML = plans.map(plan => `
+    <div class="current-plan ${plan.id === view?.id ? "selected" : ""}" data-plan="${plan.id}">
+      <button class="cp-open" type="button" data-open="${plan.id}" aria-pressed="${plan.id === view?.id}" title="切换到此计划">
+        <div class="cp-label">${plan.id === view?.id ? "当前" : "历史"}计划${plan.pinned ? `<span class="cp-status">· 已置顶</span>` : ""}</div>
+        <div class="cp-goal">${esc(plan.goal)}</div>
+        <div class="cp-pct"><b>${plan.overall_percent}%</b><span>${plan.completed_count} / ${plan.total_count} 步</span></div>
+        <div class="track"><div class="fill" style="width:${plan.overall_percent}%"></div></div>
+      </button>
+      <div class="cp-actions">
+        <button class="cp-action" type="button" data-pin="${plan.id}" aria-pressed="${plan.pinned}" aria-label="${plan.pinned ? "取消置顶" : "置顶"}" title="${plan.pinned ? "取消置顶" : "置顶"}">${pinIcon}</button>
+        <button class="cp-action delete" type="button" data-delete="${plan.id}" aria-label="删除计划" title="删除计划">${deleteIcon}</button>
+      </div>
+    </div>`).join("");
+  el.querySelectorAll("[data-open]").forEach(button => button.addEventListener("click", () => changePlan(+button.dataset.open, "activate")));
+  el.querySelectorAll("[data-pin]").forEach(button => button.addEventListener("click", () => changePlan(+button.dataset.pin, "pin")));
+  el.querySelectorAll("[data-delete]").forEach(button => button.addEventListener("click", () => changePlan(+button.dataset.delete, "delete")));
+  syncPlanControls();
+}
+
+async function changePlan(planId, action) {
+  if (busy || planBusy || stepBusy) return;
+  const plan = plans.find(p => p.id === planId);
+  if (!plan || (action === "activate" && planId === view?.id)) return;
+  if (action === "delete" && !window.confirm(`删除计划「${plan.goal}」？\n该计划的步骤、笔记和聊天记录也会一并删除，此操作无法撤销。`)) return;
+  const previousId = view?.id;
+  planBusy = true;
+  $("planError").textContent = "";
+  syncPlanControls();
+  try {
+    const path = `/api/study-plan/plans/${planId}`;
+    if (action === "pin") await api(`${path}/pin`, { pinned: !plan.pinned });
+    else if (action === "activate") await api(`${path}/activate`);
+    else await api(path, undefined, "DELETE");
+    await refreshPlanView();
+    if (previousId !== view?.id) {
+      inputEl.value = "";
+      chatInner.innerHTML = "";
+      if (view) await loadHistory(); else renderNoPlanChat();
+    }
+  } catch (err) {
+    $("planError").textContent = `操作失败：${err.message}`;
+  } finally {
+    planBusy = false;
+    syncPlanControls();
+    const focusAction = action === "pin" ? "data-pin" : "data-open";
+    const focusId = action === "pin" ? planId : view?.id;
+    $("currentPlanCard").querySelector(`[${focusAction}="${focusId}"]`)?.focus();
+  }
 }
 
 /* ================= 聊天：加载历史 + 发送 ================= */
@@ -573,8 +657,9 @@ async function loadHistory() {
 
 async function handleSend() {
   const raw = inputEl.value.trim();
-  if (!raw || busy || !view) return;
+  if (!raw || busy || planBusy || !view) return;
   busy = true; sendEl.disabled = true;
+  syncPlanControls();
   inputEl.value = ""; inputEl.style.height = "auto";
   addText(raw, "me");
 
@@ -591,18 +676,26 @@ async function handleSend() {
     tools.finish(false, "调用失败");
     addText(`出错了：${err.message}`, "ai", "err");
   } finally {
-    busy = false; sendEl.disabled = false;
+    busy = false;
+    syncPlanControls();
   }
 }
 
 /* ================= 初始化 ================= */
 async function refreshPlanView() {
   // 只刷新 view 本身 + 左侧「当前计划」卡片 + 右侧工作台，不碰聊天记录（避免重复加载历史消息）。
-  const res = await fetch("/api/study-plan/active");
-  view = await res.json();
+  const [active, summaries] = await Promise.all([
+    api("/api/study-plan/active", undefined, "GET"),
+    api("/api/study-plan/plans", undefined, "GET"),
+  ]);
+  view = active;
+  plans = summaries;
   today = view ? view.week_focus.find(d => d.is_today)?.date : null;
   renderCurrentPlanCard();
   renderDetail();
+  $("paneTitle").textContent = view ? view.goal : "学习工作台";
+  $("dToggle").classList.toggle("ready", !!view);
+  syncPlanControls();
   return view;
 }
 
@@ -634,7 +727,7 @@ fetch("/api/health").then(r => r.ok ? r.json() : Promise.reject()).then(() => {
   $("healthText").textContent = "已连接";
 }).catch(() => { $("healthDot").classList.add("off"); $("healthText").textContent = "未连接"; });
 
-fetchActive();
+fetchActive().catch(err => { $("planError").textContent = `加载计划失败：${err.message}`; });
 </script>
 </body>
 </html>

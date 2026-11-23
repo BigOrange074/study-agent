@@ -1,5 +1,7 @@
 # Learning Planning Assistant 架构设计
 
+工作台计划管理（2026-11-23）：侧栏通过 `GET /api/study-plan/plans` 显示当前与历史计划，先按置顶时间、再按创建 ID 倒序排列。`POST /api/study-plan/plans/{id}/pin` 只更改 `pinned_at`；`POST /api/study-plan/plans/{id}/activate` 切换唯一 active 计划，工作台随之读取对应进度与聊天。`DELETE /api/study-plan/plans/{id}` 通过外键级联清理该计划步骤、笔记、消息；删除当前计划后选中列表首项，删空则返回 null。旧数据库启动时补充 `pinned_at` 列，不清空数据。前端删除需用户确认，辅导或任务操作进行时避免切换/删除造成页面状态混淆。
+
 当前保留原 Planning 与 Onboarding 模块，新增独立材料练习模块 `/learning`。材料提取链、练习 Agent 和评估 Agent 通过知识点、题目、评分及建议记录串联；工具顺序固定，不宣称自主规划。完整业务架构见 [材料练习整体实现](LEARNING_FEATURE_IMPLEMENTATION.md)。
 
 ## 1. 技术与部署
