@@ -12,6 +12,7 @@ from app.config import get_database_path
 from app.db import get_connection
 from app.schemas.learning import QuizDraft, Report
 from app.schemas.resource import ResourceCreate
+from app.services import mastery
 from app.services.document_text import DocumentError, extract_text
 from app.services.resources import create_resource, get_resource
 from app.tools.learning import assessment_tools, quiz_tools
@@ -71,12 +72,18 @@ def materials() -> list[dict]:
 
 
 def points(resource_id: int) -> list[dict]:
-    """返回知识点统计和当前待验证建议，供页面及练习工具使用。"""
+    """返回知识点统计和当前待验证建议，供页面及练习工具使用。
+    attempts/errors/streak/weight 现在来自跨来源共享的 concept_mastery 表（见
+    services/mastery.py）；这里用列别名把返回字典的形状保持和改造前完全一样，
+    下游（create_quiz 的加权抽样、frontend/js/learning.js 的展示）不用跟着改。"""
     with get_connection() as db:
         result = [
             dict(r)
             for r in db.execute(
-                "SELECT * FROM knowledge_points WHERE resource_id=? ORDER BY id",
+                """SELECT k.id, k.resource_id, k.name, k.explanation, k.evidence, k.concept_id,
+                          m.attempts, m.errors, m.streak, m.weight, m.last_practiced
+                   FROM knowledge_points k JOIN concept_mastery m ON m.concept_id = k.concept_id
+                   WHERE k.resource_id=? ORDER BY k.id""",
                 (resource_id,),
             )
         ]
@@ -125,6 +132,9 @@ def extract(resource_id: int) -> dict:
         point["evidence"] = source[
             positions[index] : positions[index + len(compact_quote) - 1] + 1
         ]
+    # 在打开写事务之前解析概念：mastery.resolve_concept 自己开连接，和下面的 BEGIN IMMEDIATE
+    # 嵌套会抢同一个 sqlite 文件的锁。多个知识点撞同一个概念名是预期的（跨材料共享掌握度）。
+    concept_ids = [mastery.resolve_concept(p["name"]) for p in output["points"]]
     with get_connection() as db:
         # 写锁内复核状态，避免并发提取重复插入知识点。
         db.execute("BEGIN IMMEDIATE")
@@ -133,10 +143,10 @@ def extract(resource_id: int) -> dict:
         ).fetchone()["status"]
         if status != "ready":
             db.executemany(
-                "INSERT INTO knowledge_points(resource_id,name,explanation,evidence) VALUES (?,?,?,?)",
+                "INSERT INTO knowledge_points(resource_id,name,explanation,evidence,concept_id) VALUES (?,?,?,?,?)",
                 [
-                    (resource_id, p["name"], p["explanation"], p["evidence"])
-                    for p in output["points"]
+                    (resource_id, p["name"], p["explanation"], p["evidence"], concept_id)
+                    for p, concept_id in zip(output["points"], concept_ids)
                 ],
             )
             db.execute(
@@ -358,19 +368,12 @@ def submit(quiz_id: str, answers: dict[str, str]) -> dict:
             elif g["correct"]:
                 db.execute("DELETE FROM learning_guidance WHERE knowledge_id=?", (kid,))
             point = db.execute(
-                "SELECT * FROM knowledge_points WHERE id=?",
+                "SELECT concept_id FROM knowledge_points WHERE id=?",
                 (mapping[g["question_id"]],),
             ).fetchone()
-            streak = point["streak"] + 1 if g["correct"] else 0
-            weight = (
-                max(1, point["weight"] - (1 if streak >= 2 else 0))
-                if g["correct"]
-                else min(10, point["weight"] + 2)
-            )
-            db.execute(
-                "UPDATE knowledge_points SET attempts=attempts+1,errors=errors+?,streak=?,weight=?,last_practiced=? WHERE id=?",
-                (int(not g["correct"]), streak, weight, now(), point["id"]),
-            )
+            # 掌握度统一记在 concept_mastery（见 services/mastery.py），传入同一个 db 连接，
+            # 和上面的建议增删、下面的 quiz 状态更新在同一个事务里原子提交。
+            mastery.record_attempt(point["concept_id"], g["correct"], connection=db)
         db.execute(
             "UPDATE learning_quizzes SET state=? WHERE id=?",
             (json.dumps(state, ensure_ascii=False), quiz_id),

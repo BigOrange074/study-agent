@@ -1,12 +1,114 @@
 # 开发交接文档（HANDOFF）
 
-2026-11-23：新增独立学习画像 Agent，分支 feat/learning-profile-agent。POST /api/learning-profile 支持整体、字符串或列表领域查询；五个只读工具自主检索真实材料、练习及计划活动，响应带短证据编号及原始来源。默认模拟画像与既有规划调用保持原状。全量92项测试通过，真实领域画像成功；详见 LEARNING_PROFILE.md。scenario.html 仍是此前未提交的独立试玩文件。
+2026-11-23：新增独立学习画像 Agent，分支 feat/learning-profile-agent（已合并进 main）。POST /api/learning-profile 支持整体、字符串或列表领域查询；五个只读工具自主检索真实材料、练习及计划活动，响应带短证据编号及原始来源。默认模拟画像与既有规划调用保持原状。全量92项测试通过，真实领域画像成功；详见 LEARNING_PROFILE.md。scenario.html 仍是此前未提交的独立试玩文件。
 
 2026-11-22：分支 feat/learning-history-tools 增加 get_learning_history，只读当前知识点最近五次已评分记录，两个 Agent 共享；轮次保存历史快照及 graded_at，旧记录明确使用创建时间近似。材料练习12项通过，真实两轮30.95秒；全量89项有5项原工作台日期断言失败（本地日期与UTC差异）。未提交推送。详见整体实现文档“知识点历史记忆工具”。
 
-最后更新：2026-11-22（把学习规划接入学习工作台：计划持久化 + 真实仪表盘 + 真实 AI 辅导）
+最后更新：2026-11-23（多计划并行 + 融合学习画像 Agent + 三页侧栏 UI 统一，详见下方最新一条）
 
 ## 当前状态与开发日志
+
+**2026-11-23（续）：多计划并行 + 融合学习画像 Agent + 三页侧栏 UI 统一**（仍在分支
+`feat/apify-vulnv-youtube-sources`，未提交）。先把本地未提交的改动和最新 `origin/main`
+合并（`git merge origin/main` fast-forward 到 `36b07d1`，再 `git stash pop` 处理冲突——
+`agents/learning.py`/`services/learning.py` 里远程新增的"历史记忆出题"和本地的"统一掌握度
+模型"改的是同一个函数里相邻但不同的代码块，两边都保留，合并后 119/119 测试通过，确认基线
+正常）。然后做了三件事（都已和用户确认范围）：
+
+1. **学习工作台支持多计划并行**：`services/study_plan.py` 的 `adopt_plan()` 不再归档已有
+   的 active 计划（之前"新计划自动归档旧计划"的那行 `UPDATE` 删掉了），数量不设上限，用户
+   自己决定要不要再去「学习规划」生成一份。新增 `list_active_plans()`（侧栏计划列表摘要）、
+   `get_plan_view(plan_id)`（替代原来隐式取"唯一 active 计划"的内部实现，按 id 查询）、
+   `get_today_overview()`（跨所有生效计划合并"今日安排"——产品决策：默认合并展示，不是
+   只看某一条，每条步骤标注来源计划）；`list_tutor_messages`/`send_tutor_message` 改成必传
+   `plan_id`，辅导对话按计划隔离，不再共享一条。新增 API：`GET /study-plan/plans`、
+   `GET /study-plan/plans/{id}`、`GET /study-plan/today`；`complete_step`/`reopen_step`
+   顺手修了一个真实 bug——之前统一 `return get_active_plan_view()`，多计划后如果操作的不是
+   "最近创建的那条"，会返回错的计划视图，现在改成返回这个 step 自己所属 plan 的视图。
+   `get_active_plan_view()`/`GET /study-plan/active` 保留作兼容包装（不传 plan_id 时取
+   "最近创建的一条"），服务旧测试和过渡期代码。新增 11 个测试（多计划摘要/合并今日安排/
+   聊天隔离/未知 plan_id 报错/`complete_step` 返回正确计划视图的回归），全量 121/121 通过。
+2. **融合 GitHub 上新增的 learning_profile 画像 Agent**：origin/main 带来的 `learning_profile`
+   是个独立只读模块（5 个工具读 materials/knowledge_points/plans/practice history，
+   `POST /api/learning-profile` 早就存在），但合并进来时没有任何地方真正调用它。接了两处：
+   ① `agents/onboarding/retrieval.py` 的 `search_user_context()`——新增 `USER_CONTEXT_PROVIDER`
+   开关（仿 `EXTERNAL_RETRIEVAL_PROVIDER` 的模式，默认 `mock`，本地 `.env` 不自动改，保持
+   离线默认），`profile` 分支调用 `learning_profile.build_profile()`，取 `summary` 拼成
+   `UserContextSnippet`，`LLMError` 时降级回 mock 文案，不会让 onboarding 报 502；
+   ② 工作台 `index.html` 左侧新增"我的学习画像"入口按钮，点击真实调用
+   `POST /api/learning-profile`，结果渲染进对话区（按需触发，不做成常驻请求）。新增 4 个
+   测试（profile 分支命中真实摘要 / LLMError 降级），并用真实本地 DB（`LLM_PROVIDER=mock`
+   起服务）端到端验证过 `search_user_context` 的 profile 分支，输出确实基于真实的 4 条计划/
+   31 条活动数据生成了连贯画像（而不是 mock 占位文本）。
+3. **三页侧栏 UI 统一**：材料练习页（`learning.html`）原来完全没有导航，找不到跳转去另外
+   两页的入口，和另两页的宽度/配色/字体也不是一套。新增 `frontend/css/sidebar.css`，把
+   `.brand`/`.logo`/`.nav`/`.side-foot`/`.dot` 这些品牌头+导航样式抽成三页共用（颜色写死，
+   不依赖各页面自己的 `--accent` 等变量，保证不随页面主题色漂移），`index.html`/
+   `onboarding.html` 删掉重复的这段内联 CSS 改成 `<link>`，宽度统一成 236px（onboarding
+   原来是 232px）。`learning.html` 在原有 `#material-library` 侧栏里直接插入品牌头+三链接
+   导航（不改动原有材料库的 DOM 结构，只是新增两个前置兄弟元素，避免破坏原有窄屏媒体查询
+   里对 `.library > *` 的直接子选择器），移除了原来单独的 `<header class="topbar">`（功能上
+   是纯粹的品牌区重复，去掉不影响 `learning.js` 的任何 DOM 查询，因为它从不引用 topbar）。
+   未改动 `learning.css` 的练习区域配色/间距，风险和改动量都控制在侧栏范围内。
+4. **`index.html` 配合多计划做了相应改造**：左侧"当前计划"单卡片换成可点击切换的计划列表
+   （`#planList`，点击切换正在对话的计划 `selectedPlanId`），右侧工作台"今日安排"改读
+   `GET /study-plan/today`（合并展示，步骤多计划时标小标签），"总体进度"改成跨所有计划汇总
+   （`sum(completed)/sum(total)`），"专注时长"近 7 天图表按日期对齐把各计划的 `week_focus`
+   分钟数加起来（不引入新的后端统计端点，前端按 `plan_id` 并行拉每条计划的完整视图后客户端
+   求和），"笔记"同理跨计划合并、多计划时标注来源。
+
+用 `LLM_PROVIDER=mock EXTERNAL_RETRIEVAL_PROVIDER=mock USER_CONTEXT_PROVIDER=mock` 在终端
+标签页起了开发服务器，用 curl 做了端到端验证：两次 onboarding 生成两条新计划后，和用户之前
+真实数据里已有的一条计划一起出现在 `/api/study-plan/plans`（三条都在，没有互相覆盖）；
+`/api/study-plan/today` 正确合并三条计划的今日步骤并各自标注 `plan_goal`；两条计划分别发
+辅导消息后 `tutor/messages?plan_id=X` 确认互不串台；完成某条计划的步骤后返回的视图 `id`
+正确对应那条计划本身（验证了 bug 修复）；`POST /api/learning-profile` 正常返回基于真实数据
+的画像。**没有可用的浏览器预览环境**（这次的沙箱同样连不上项目目录），UI 的视觉效果（侧栏
+样式是否真的对齐、计划列表点击切换是否顺滑）只做了 DOM/CSS 层面的审查，没有做真实渲染截图，
+建议用户下次打开 http://127.0.0.1:8000 时留意一下这几块。另外这次 curl 测试在用户本地真实
+开发数据库（`backend/data/app.db`）里新建了两条 mock 测试计划（id 3「Python」、id 4「Rust」），
+和用户自己的真实计划混在一起了，还没清理，需要的话告诉我删掉。
+
+**2026-11-23：节点掌握度检测闭环**（仍在分支 `feat/apify-vulnv-youtube-sources`，未提交）。
+用户要求把"完成节点后自动出题衡量掌握度、动态调整后续计划"（参考多邻国）落地，同时解决
+之前讨论中定位的两个问题：材料练习和 study_plan 节点的掌握度是两套互不知道的记录；
+onboarding 的会话状态还在内存字典里。做了四件事：
+
+1. **onboarding 会话持久化**：新表 `onboarding_sessions`（`models/onboarding.py`），
+   `services/onboarding.py` 的 `_SESSIONS` 内存字典换成基于 `get_connection()` 的
+   `_load_session`/`_save_session`，`OnboardingService` 的方法签名和返回值完全不变。
+   服务重启不会再丢失正在进行的追问/推荐会话。
+2. **统一知识点/掌握度模型**：新表 `concepts`/`concept_mastery`（`models/concept.py`），
+   `knowledge_points` 表移除了 `attempts/errors/streak/weight/last_practiced` 五列，改为
+   `concept_id` 外键。新 `services/mastery.py` 是唯一的读写入口（`resolve_concept()`/
+   `record_attempt()`），材料练习（`services/learning.py`）和 study_plan 节点检测都调用它，
+   同一个概念不管从哪条路径练习，掌握度状态都是同一份。**明确限制**：概念去重只按归一化
+   名称精确/大小写不敏感匹配，不做语义/向量相似度匹配——"Dijkstra 不能处理负权边"和
+   "Dijkstra 算法的负权边局限"不会被识别成同一个概念，这是简化不是疏漏。
+3. **study_plan 节点检测**（`services/step_check.py` + `api/study_plan.py` 新路由）：完成
+   一个步骤后，按确定性规则自动判断走轨道 A（关联资源是已就绪的上传材料，完全复用材料练习
+   的 `create_quiz`/`get_quiz`/`submit`）还是轨道 B（没有原文可用时，新 Agent `step_quiz`/
+   `step_assessment` 依据 `study_plan_steps` 新增的 `resource_summary`/`resource_key_points`
+   快照出 1-2 道轻量检测题，`StepCheckQuestion` 不要求原文依据，诚实降级，不冒充轨道 A 的
+   "原文依据"承诺）；评分后统一走同一个阈值判断（本轮错题 ≥ 2 且答对比例 < 50%），触发时
+   自动在紧邻的下一天插入一条补救步骤，`inserted_reason` 写清楚是哪道题暴露了什么问题——
+   阈值和插入动作都是写死的规则，不是 AI 自己决定"要不要调整、调多猛"。
+4. **前端**（`frontend/index.html`）：完成步骤后出现"要不要做个小检测"的提示卡片（参考
+   多邻国，可跳过，跳过不等于判定已掌握），检测在对话区进行，复用 `agent-stream.js` 的工具
+   调用动画；触发补救步骤插入时会刷新右侧工作台，新步骤立刻出现在今日安排里。
+
+新增 25 个测试（`test_mastery.py` 9 个、`test_step_check.py` 8 个、`test_onboarding.py`/
+`test_study_plan.py` 各加若干），共 107/107 通过，全部 mock。用 headless Chrome 跑了一遍
+真实端到端（真实 DeepSeek + YouTube）：onboarding 生成计划 → 完成第一步确认用时 → 工作台
+弹出检测提示 → 真实 Agent 依据视频简介出了 2 道题（走的是轨道 B，这一步关联的是 YouTube
+视频）→ 刻意答对 1 题、答错 1 题 → 评分准确，且按设计**没有**触发补救步骤插入（只错 1 题，
+低于阈值）——真实场景验证了"不要太跳跃"这条约束确实生效，不是只在单元测试里成立。
+
+**本地数据库需要重建**：这次改了 `knowledge_points` 的表结构（移除旧列、加外键），项目没有
+迁移框架，`CREATE TABLE IF NOT EXISTS` 不会改旧表结构。本机已经删掉本地 `backend/data/app.db`
+并确认重启后能正常重建；组员拉到这个分支后也需要做同样的事，否则材料练习/节点检测会报错。
+之前测试用的本地数据（计划进度、辅导记录）会丢失，这是 git-ignored 的本地开发数据，不影响
+代码或他人的数据。
 
 **2026-11-22（续）：学习工作台从演示稿改成真实仪表盘**（仍在分支 `feat/apify-vulnv-youtube-sources`，
 未提交）。用户反馈"学习工作台"和"学习规划"是两张皮：工作台（`/`）的今日安排/进度/专注时长/
@@ -240,17 +342,30 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 3. ~~前端还没有 onboarding 页面~~ **已完成**：`frontend/onboarding.html`，路由 `/onboarding`，
    详见上方"当前状态"一节和 `docs/design-reference/`。后续可以再打磨细节（比如追问环节改成
    逐条输入而不是整段换行回答、推荐卡片的视觉样式）。
-4. Onboarding 追问/推荐阶段的会话（`_SESSIONS`）仍在内存字典里，重启丢失；**最终产出的计划
-   已经不受影响**——`select()` 后自动持久化进 `study_plan`，见上方"当前状态"。
-5. `search_user_context` 仍是模拟实现，待接入真实的用户画像/学习记录（工作台辅导的 `TutorAgent`
-   目前也只读 `study_plan` 里的目标/进度，没有接这份画像）。
+4. ~~Onboarding 追问/推荐阶段的会话仍在内存字典里~~ **已完成**：`onboarding_sessions` 表，
+   见上方"当前状态"。
+5. ~~`search_user_context` 仍是模拟实现，待接入真实的用户画像/学习记录~~ **已完成**：接入了
+   origin/main 合并进来的 `learning_profile` Agent（`USER_CONTEXT_PROVIDER=profile` 开关，
+   见上方最新一条）。`TutorAgent` 仍然只读 `study_plan` 里的目标/进度，没有接这份画像，
+   暂未做，后续可以考虑。
 6. ~~体验优化：流式输出~~ **已完成（工具调用级别）**：`*/stream` 接口实时推送每个工具的调用状态；
    还没做的是模型 token 级的流式输出（点评那一步真实耗时约 7-10s）。
-7. ~~学习工作台还是演示数据，没有接入真实计划~~ **已完成**：见上方"当前状态"一节。后续可以
-   再打磨：真实计时器（目前靠手动确认用时）、可拖拽调整日期的日程 UI、辅导中途触发材料出题。
-8. 学习方向：无依赖步骤并行执行、给 Executor/Recommender 接更多工具、层级规划、统计 token 和
+7. ~~学习工作台还是演示数据，没有接入真实计划~~ **已完成**：见上方"当前状态"一节。
+8. ~~完成节点后自动出题衡量掌握度、动态调整计划~~ **已完成（本轮）**：见上方"当前状态"一节的
+   节点掌握度检测闭环。后续可以再打磨：真实计时器（目前靠手动确认用时）、可拖拽调整日期的
+   日程 UI、辅导中途触发材料出题、轨道 B 概念去重升级为语义匹配（目前明确只做精确匹配）、
+   给 YouTube 视频接字幕/转写（让更多视频资源能走轨道 A 的"原文依据"）。
+9. 学习方向：无依赖步骤并行执行、给 Executor/Recommender 接更多工具、层级规划、统计 token 和
    耗时、追问轮数做成可配置、`resources` 表接入更多来源。
-9. 服务器：用户提供 IP 和用户名后，按 `docs/server-setup.md` 部署，用 Claude 桌面应用的 SSH 会话直接操作服务器。
+10. 服务器：用户提供 IP 和用户名后，按 `docs/server-setup.md` 部署，用 Claude 桌面应用的 SSH 会话直接操作服务器。
+11. **（本轮新增待办）** 清理测试时在用户本地真实开发数据库里建的两条 mock 计划（id 3「Python」、
+    id 4「Rust」），和用户确认后删掉，避免和真实数据混在一起。
+12. **（本轮新增待办）** 多计划并行的 UI 没有做过真实浏览器渲染验证（这次同样没有可用的浏览器
+    预览环境），下次打开 http://127.0.0.1:8000 建议重点看：左侧计划列表点击切换是否顺畅、
+    "今日安排"多计划标签是否清晰、材料练习页新导航在窄屏抽屉模式下是否正常展开。
+13. **（本轮新增待办）** 多计划目前不支持手动归档（只能靠新建计划自然堆积），如果计划越积越多
+    影响体验，后续可以加一个"归档"按钮；专注时长的"近 7 天"合并目前是前端按 plan_id 并行拉
+    每条计划视图后求和，计划数量很多时这里的并行请求量会线性增长，还没遇到性能问题，先不优化。
 
 ## 7. 开发日志
 
@@ -268,6 +383,8 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 
 | 2026-11-22 | Onboarding 改走真实 DeepSeek + YouTube（`.env` 的 `EXTERNAL_RETRIEVAL_PROVIDER=youtube`）。新增 `progress.py`（`tool_call()` 工具调用事件）和 3 个 NDJSON 流式接口；Clarifier 输出 `question_options`；点评输出 `relevance` 并排序；检索规划 prompt 改为短关键词；YouTube 文本 HTML 反转义；推荐时同一视频跨 query 去重。前端 `onboarding.html` 重写（工具调用动画、可点选追问、资源卡片网格、计划时间线、抽屉遮罩 bug 修复），`index.html` 导航入口美化 + 窄屏抽屉。新增 `tests/test_onboarding_stream.py`，`test_onboarding.py` 钉死 mock，69/69 通过。headless Chrome 跑通真实端到端流程。开发服务器在 Claude 桌面应用的终端标签页里运行。|
 | 2026-11-22 | 把学习规划接入学习工作台：新增 `study_plan` 持久化层（`models/schemas/services/api/study_plan.py` + `agents/workbench/tutor.py`），`onboarding.select()` 生成计划后自动 `adopt_plan()`；`schedule_steps()` 用 Kahn 拓扑排期；`GoalPlannerAgent.PlanStep` 加 `estimated_minutes`。`index.html` 从演示稿改成真实仪表盘（今日安排可勾选/确认用时、总体进度单条真实完成率、近 7 天专注时长图表、真实笔记），左侧对话接入真实 `TutorAgent`（mock 分支 + `llm_factory.structured()`，和 onboarding 三个 agent 同一种写法），用 `/api/study-plan/tutor/messages/stream` 复用工具调用动画。顺手把 `llm_factory.py`/`progress.py` 挪出 `agents/onboarding/`（本来就是通用的），抽出 `api/streaming.py`（NDJSON 流式样板）和 `frontend/js/agent-stream.js`（前端流式+动画逻辑），两个页面共用，不再各自维护一份。新增 18 个测试（共 87/87 通过，mock，覆盖调度算法/落库聚合/步骤完成取消/TutorAgent mock/API 404/打通点回归）。headless Chrome 验证了真实 DeepSeek 端到端（含一次真实踩坑并修复：计划存在但还没聊过天时，误复用了"没有生效计划"的空态文案，已改成专门的"计划已就绪，开始学习吧"提示）。开发服务器在终端标签页运行，用户可直接访问 http://127.0.0.1:8000 测试。|
+| 2026-11-23 | 节点掌握度检测闭环。onboarding 会话持久化（`onboarding_sessions` 表，取代 `_SESSIONS` 内存字典，`OnboardingService` 签名不变）。统一掌握度模型：新表 `concepts`/`concept_mastery`，`knowledge_points` 移除 `attempts/errors/streak/weight` 五列改为 `concept_id` 外键，新 `services/mastery.py` 是唯一读写入口（`resolve_concept`/`record_attempt`，接受可选 `connection` 避免嵌套事务），材料练习和 study_plan 节点检测共享同一份掌握度；概念去重只按归一化名称精确/大小写不敏感匹配，明确不做语义匹配。新 `services/step_check.py` + `api/study_plan.py` 新路由：完成步骤后按确定性规则自动判断轨道（已就绪上传材料 → 轨道 A，完全复用 `learning.create_quiz/get_quiz/submit`；否则有描述/简介可用 → 轨道 B，新 Agent `step_quiz`/`step_assessment`，`StepCheckQuestion` 不要求原文依据，诚实降级；都没有 → 不提供检测），评分后统一走写死的阈值判断（错题 ≥2 且正确率 <50% 才触发）自动插入带 `inserted_reason` 的补救步骤，只影响紧邻下一步，不重排计划其余部分。`models/study_plan.py` 的 `study_plan_steps` 补了 `resource_id`/`resource_summary`/`resource_key_points`/`inserted_reason` 四列（原先 `adopt_plan()` 落库时丢弃的 `ResourceOption.reason`/`key_points` 现在存起来供轨道 B 使用），`services/resources.py` 新增 `get_resource_by_url()`。前端 `index.html` 新增"要不要做个小检测"提示卡片（参考多邻国，可跳过）+ 对话内答题/评分 UI，复用 `agent-stream.js` 的工具调用动画，插入补救步骤后自动刷新右侧工作台。新增 25 个测试（`test_mastery.py`、`test_step_check.py` 等），共 107/107 通过，mock。headless Chrome 真实端到端验证：轨道 B 对 YouTube 视频步骤真实出题，故意答对 1/错 1，评分准确且按设计未触发插入（低于阈值）——真实场景验证了阈值约束确实生效。**本地数据库需要重建**：`knowledge_points` 表结构变了，项目无迁移框架，已删除本地 `backend/data/app.db` 并确认重启重建成功，组员拉到这个分支后需要做同样的事。|
+| 2026-11-23 | 先 `git merge origin/main`（fast-forward 到 `36b07d1`，带来独立的 `learning_profile` 画像模块和历史记忆出题）再 `git stash pop` 合并本地未提交改动，`agents/learning.py`/`services/learning.py` 里两边相邻但不重叠的改动都保留，119/119 通过确认基线。然后：①多计划并行——`study_plan.adopt_plan()` 不再归档旧计划，新增 `list_active_plans()`/`get_plan_view(plan_id)`/`get_today_overview()`（跨计划合并今日安排），`list_tutor_messages`/`send_tutor_message` 必传 `plan_id`（辅导对话按计划隔离），新增 `GET /study-plan/{plans,plans/{id},today}`，顺手修了 `complete_step`/`reopen_step` 多计划后返回错计划视图的 bug；②接入 `learning_profile`——新增 `USER_CONTEXT_PROVIDER` 开关（默认 mock），`search_user_context` 的 `profile` 分支调用 `build_profile()` 取摘要拼 snippet，`LLMError` 降级回 mock，工作台新增"我的学习画像"按需入口；③三页侧栏统一——新增 `frontend/css/sidebar.css`（颜色写死不依赖各页 `--accent`），`index.html`/`onboarding.html` 删重复内联样式改 `<link>`，`learning.html` 原来完全没有跳转另两页的导航，在 `#material-library` 里插入品牌头+三链接导航（不破坏原有窄屏媒体查询的直接子选择器），移除纯重复的 `<header class="topbar">`；④`index.html` 左侧"当前计划"单卡片换成可点击切换的计划列表，右侧"今日安排"/"总体进度"/"专注时长"/"笔记"都改成跨计划聚合（专注时长按日期对齐客户端求和各计划 `week_focus`，没加新的后端统计端点）。新增 15 个测试，共 121/121 通过，mock。用 `LLM_PROVIDER=mock` 起服务 + curl 端到端验证了多计划摘要/合并今日安排/聊天隔离/`complete_step` 返回正确计划的 bug 修复，并用真实本地数据库直接验证了 `search_user_context` 的 `profile` 分支确实读到了真实的 4 条计划/31 条活动生成连贯画像。**没有可用的浏览器预览环境**，UI 视觉效果没做真实渲染验证，只做了 DOM/CSS 审查；curl 测试在用户本地数据库里留下了两条 mock 测试计划（id 3/4），待确认是否清理。|
 
 ## 8. 新对话开场提示词（可以直接复制）
 

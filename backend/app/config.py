@@ -52,6 +52,12 @@ def get_external_retrieval_providers() -> list[str]:
     return providers or ["mock"]
 
 
+def get_user_context_provider() -> str:
+    """onboarding 的 search_user_context 用哪个实现：mock（默认，固定文案，离线不花钱）、
+    profile（调用 services/learning_profile.build_profile()，真实 LLM 调用，有开销）。"""
+    return os.environ.get("USER_CONTEXT_PROVIDER", "mock").strip().lower()
+
+
 def get_apify_settings() -> dict[str, str]:
     """Apify 是按量计费的第三方服务；这里的限额都应该尽量保守，避免测试时超支。"""
     return {

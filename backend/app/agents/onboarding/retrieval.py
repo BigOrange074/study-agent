@@ -1,6 +1,10 @@
 """检索工具：
 
-- search_user_context: 仍是模拟实现，未来应查询用户画像 / 历史学习记录（数据库或向量检索）。
+- search_user_context: 默认模拟实现；USER_CONTEXT_PROVIDER=profile 时改为调用真实的学习画像
+  Agent（services/learning_profile.build_profile()，36b07d1 合并进来的独立只读模块），把它的
+  推断摘要拼成一条 snippet。默认仍是 mock，离线开发/测试不受影响；画像查询失败
+  （LLMError，比如新用户数据库完全为空时 Agent 没有查到任何记录）会降级回 mock 文案，
+  不会让整个 onboarding 流程因此报 502。
 - search_external_resources: 默认模拟实现；通过 EXTERNAL_RETRIEVAL_PROVIDER（逗号分隔，可同时
   启用多个）接入真实渠道：
     - apify_xhs：Apify 小红书 (rednote) 爬虫，按量计费
@@ -11,7 +15,7 @@
 所以替换/新增真实实现时，上层的 agent 和 service 不需要修改。
 """
 from app.agents.progress import tool_call
-from app.config import get_external_retrieval_providers
+from app.config import get_external_retrieval_providers, get_user_context_provider
 from app.schemas.onboarding import ExternalResource, UserContextSnippet
 
 # 模拟的"用户历史/画像"数据，代替未来的数据库查询。
@@ -23,6 +27,26 @@ _MOCK_USER_PROFILE = {
 
 
 def search_user_context(query: str) -> list[UserContextSnippet]:
+    """默认模拟实现；USER_CONTEXT_PROVIDER=profile 时调用真实画像 Agent，失败则降级回 mock。"""
+    if get_user_context_provider() != "profile":
+        return _mock_user_context(query)
+    from app.agents.llm import LLMError
+    from app.services.learning_profile import build_profile
+
+    try:
+        with tool_call("learning_profile", "查询学习画像", detail=query) as call:
+            profile = build_profile(query=query)
+            call.result = "已获取真实学习画像"
+    except LLMError:
+        return _mock_user_context(query)
+
+    content = profile.summary or profile.learning_context
+    if profile.missing_information:
+        content += "；" + "；".join(profile.missing_information)
+    return [UserContextSnippet(source="learning_profile", content=content)]
+
+
+def _mock_user_context(query: str) -> list[UserContextSnippet]:
     """模拟实现：返回固定的用户画像信息，标注为 mock 以便和真实数据区分。"""
     return [
         UserContextSnippet(

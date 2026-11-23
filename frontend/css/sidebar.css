@@ -1,0 +1,50 @@
+/* 三个页面（学习工作台 index.html / 学习规划 onboarding.html / 材料练习 learning.html）
+   共用的左侧栏品牌区 + 导航样式。颜色全部写死（不依赖各页面自己的 --accent 等变量），
+   保证不管哪个页面引入这份文件，侧栏品牌/导航的视觉都完全一致，不随各页面主题色漂移。
+
+   各页面自己的 CSS 仍然负责 .sidebar 的宽度/flex 布局（不同页面宽度需求不同：
+   index/onboarding 是纯导航+摘要卡片的窄栏，learning 的侧栏还要放材料库，更宽），
+   这份文件只管品牌头 + 导航本身。*/
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  background: #fafbfe;
+  border-right: 1px solid #e7eaf2;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+}
+
+.brand { display: flex; align-items: center; gap: 10px; padding: 18px 16px 14px; text-decoration: none; }
+.logo {
+  width: 28px; height: 28px; border-radius: 9px;
+  background: linear-gradient(135deg, #4f86ff, #2f5fd6); color: #fff;
+  display: grid; place-items: center; font-size: 14px;
+}
+.brand-name { font-size: 13.5px; font-weight: 650; color: #1d2433; }
+.brand-sub { font-size: 11px; color: #858da1; }
+
+.nav-label { font-size: 10.5px; color: #858da1; padding: 14px 18px 6px; letter-spacing: .04em; }
+.nav { display: flex; flex-direction: column; gap: 2px; padding: 0 10px; }
+.nav a {
+  display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px;
+  text-decoration: none; font-size: 12.5px; color: #4a5468; transition: background .12s;
+}
+.nav a:hover { background: #eef2fa; }
+.nav a.active {
+  background: #fff; color: #1d2433; font-weight: 600;
+  box-shadow: inset 2px 0 0 #477df5, 0 1px 2px rgba(30, 40, 70, .05);
+}
+.nav .ni { width: 18px; text-align: center; }
+
+.sidebar-spacer { flex: 1; }
+.side-foot {
+  border-top: 1px solid #e7eaf2; padding: 12px 16px 14px; font-size: 11px; color: #858da1;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.side-foot .row { display: flex; justify-content: space-between; gap: 6px; }
+.side-foot b {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
+  font-weight: 500; color: #4a5468;
+}
+.dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #2f9c6d; margin-right: 5px; vertical-align: 1px; }
+.dot.off { background: #a8afc0; }

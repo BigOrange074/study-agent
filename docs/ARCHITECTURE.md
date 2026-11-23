@@ -30,9 +30,11 @@ agent-project/
 │   │   ├── services/        # 业务规则、工作流及 Agent 协作编排
 │   │   │   ├── planning.py  # PlanningService 主循环 + topo_sort
 │   │   │   ├── blackboard.py# 共享黑板
-│   │   │   ├── onboarding.py# OnboardingService：澄清→检索推荐→选择→学习计划，内存态会话；
-│   │   │   │                # 产出计划后自动调用 study_plan.adopt_plan()
-│   │   │   └── study_plan.py# 把计划存成"当前生效计划"并随时间追踪，工作台读写这一层（见第 6 节）
+│   │   │   ├── onboarding.py# OnboardingService：澄清→检索推荐→选择→学习计划，会话持久化在
+│   │   │   │                # onboarding_sessions 表（见第 5 节）；产出计划后自动调用 study_plan.adopt_plan()
+│   │   │   ├── study_plan.py# 把计划存成"当前生效计划"并随时间追踪，工作台读写这一层（见第 6 节）
+│   │   │   ├── mastery.py   # 跨来源统一的掌握度服务（concepts/concept_mastery，见第 6.1 节）
+│   │   │   └── step_check.py# study_plan 节点检测：双轨出题、评分、自动插入补救步骤（见第 6.2 节）
 │   │   ├── agents/          # Agent 定义、提示词及模型调用
 │   │   │   ├── llm.py       # 旧 LLM core：LLMClient / MockLLM / DeepSeekLLM（给 planning.py 用）
 │   │   │   ├── llm_factory.py # LangChain + DeepSeek 工厂（ChatOpenAI + structured()），
@@ -144,9 +146,12 @@ GoalPlannerAgent：结合目标、用户上下文、选中的资源，产出 Lea
   复用 `backend/app/services/resources.py` 的 5 个 CRUD（建表、增删改查、LangChain 工具封装，
   见 `docs/RESOURCES.md`），是另一位组员实现的通用资源表，不是 onboarding 专属——这两个渠道
   和另一位组员的"材料上传"功能（`source="upload"`）共用同一张表，用 `source` 字段区分。
-- 会话状态（追问/推荐阶段的中间过程）目前仍保存在进程内的字典里（`_SESSIONS`），重启会丢失；
-  但 `select()` 产出 `LearningPlan` 之后，**会自动持久化成工作台的「当前生效计划」**（见第 6 节），
-  不依赖这个内存字典——这一层不会因为重启丢失。
+- 会话状态（追问/推荐阶段的中间过程）**已持久化**在 `onboarding_sessions` 表（`models/onboarding.py`）：
+  `services/onboarding.py` 的 `_Session` dataclass 只是内存里的工作对象，每次读写都走
+  `_load_session()`/`_save_session()`，不再是进程内存字典，服务重启不会丢失正在进行的会话。
+  这也是未来做"节点检测没过、回头重新 onboarding 一次"这类跨流程联动的前提——没有持久化，
+  这类联动无从谈起。`select()` 产出 `LearningPlan` 之后，还会自动持久化成工作台的「当前生效
+  计划」（见第 6 节），是另一层、另一张表，不要混淆。
 
 ## 6. 学习工作台（study_plan：把 onboarding 的产出变成可追踪的计划）
 
@@ -177,9 +182,68 @@ POST /api/study-plan/tutor/messages(/stream)  {message}      → TutorAgent 问�
   `llm_factory.structured()`），不是 `agents/base.py` 的原生 Agent 基类——这是 onboarding 一脉
   已经建立、偏离基类约定的子约定。**不触发** `agents/learning.py` 的出题逻辑（那套依赖已上传
   材料提取的知识点，和"任意话题辅导"的场景不匹配）。
-- `models/study_plan.py` 新增三张表：`study_plans`、`study_plan_steps`（资源标题/链接/类型是
-  从 `ResourceOption` 冗余快照进来的，`option_id` 格式和 `resources` 表主键对不上，不强行建
-  外键）、`study_plan_notes`，以及一张 `study_plan_messages` 存辅导对话历史。
+- `models/study_plan.py` 新增三张表：`study_plans`、`study_plan_steps`（资源标题/链接/类型/
+  简介/要点是从 `ResourceOption` 冗余快照进来的，`option_id` 格式和 `resources` 表主键对不上，
+  不强行建外键；`resource_id` 则是尽力解析出的 `resources` 表主键，解析得到才有值，节点检测
+  靠它判断轨道，见 6.2 节）、`study_plan_notes`，以及一张 `study_plan_messages` 存辅导对话历史。
+
+### 6.1 跨来源统一的知识点/掌握度模型（concepts / concept_mastery）
+
+材料练习的 `knowledge_points` 表以前自己存 `attempts/errors/streak/weight`，如果 study_plan
+的节点检测再自己维护一套，同一个概念（比如"Dijkstra 不能处理负权边"）既在上传材料里学过、
+又在视频步骤里学过，就会出现两份互不知道的掌握度记录。`models/concept.py` 新增 `concepts` +
+`concept_mastery` 两张表，把掌握度状态从 `knowledge_points` 里移走（`knowledge_points` 现在
+只留 `concept_id` 外键），`services/mastery.py` 是唯一的读写入口：
+
+- `resolve_concept(name)`：按归一化名称（trim + 合并内部空白）大小写不敏感精确匹配去重，
+  找到或创建一个 `concepts` 行。**明确的简化**：只做精确匹配，不做语义/向量相似度匹配——
+  "Dijkstra 不能处理负权边"和"Dijkstra 算法的负权边局限"不会被识别成同一个概念。简单、
+  确定性、可审计，匹配这个项目一直坚持的"AI 不决定流程"的风格；后续如果需要更智能的合并，
+  再单独升级，不是本轮的疏漏。
+- `record_attempt(concept_id, correct)`：原来内联在 `services/learning.py` 的 `submit()` 里
+  的权重公式（答对且连对两次才降权重，答错直接 +2，`weight` 夹在 `[1, 10]`）原样搬到这里，
+  是全局唯一一处实现。两个函数都接受可选的 `connection` 参数：调用方已经在自己的写事务里时
+  传入复用，不开嵌套事务（sqlite 对同一个文件只允许一个写事务，两个 `get_connection()` 各自
+  `BEGIN IMMEDIATE` 会互相等锁）。
+- `services/learning.py` 和 `services/step_check.py`（见 6.2 节）都调用这里，材料练习和
+  study_plan 节点检测因此共享同一份掌握度，不是两份。
+
+### 6.2 节点掌握度检测（双轨出题 + 自动插入补救步骤）
+
+完成一个 study_plan 步骤后，`services/step_check.py` 按确定性规则自动判断走哪条轨道——
+AI 不参与"选哪条轨道"这个决策，只在被选中的轨道里生成内容：
+
+```text
+POST /api/study-plan/steps/{id}/check(/stream)
+        ↓
+这一步关联的资源已入库、是上传材料、且已提取完知识点？
+  是 → 轨道 A（material）：完全复用材料练习流水线
+       learning.create_quiz() / get_quiz() / submit()，不重新实现一遍；
+       study_plan_checks.quiz_ref 只是指向 learning_quizzes.id 的指针
+  否，但步骤描述或资源简介/要点有内容可用 → 轨道 B（concept）：
+       新 Agent step_quiz/step_assessment（agents/learning.py 的 PROMPTS，
+       复用 run_agent() 引擎），依据简介/要点出 1-2 道题，不冒充轨道 A
+       的"原文依据"承诺——StepCheckQuestion 没有 evidence 字段
+  都没有 → 返回 null，前端不展示检测入口，不是报错
+        ↓
+POST /api/study-plan/checks/{id}/submit(/stream) {answers}
+        ↓
+逐题判分（轨道 A 走 learning.submit()，轨道 B 走新评估 Agent）
+→ mastery.record_attempt() 写回 concept_mastery（统一掌握度，见 6.1 节）
+        ↓
+本轮错题数 ≥ 2 且答对比例 < 50%？
+  是 → insert_remedial_step()：在紧邻的下一天插入一条新步骤，description 直接用评分
+       Agent 给出的 next_check/question_suggestion，inserted_reason 写清楚是哪道题
+       暴露了什么问题——不重排计划其余部分，不触碰其它步骤的日期和依赖关系
+  否 → 不调整（单次失手不触发，避免抖动）
+```
+
+- 触发插入的阈值是写死在 `step_check._maybe_insert_remedial_step()` 里的确定性规则，不是
+  prompt 里央求模型"悠着点"——这是"科学、可解释、不要太跳跃"的硬约束：AI 负责生成题目和
+  判分内容，不负责要不要调整、调整多激进这个决策本身。
+- 前端（`frontend/index.html`）参考多邻国：完成步骤后出现"要不要做个小检测"的提示，可以
+  跳过，不强制；跳过只是"数据缺失"，不等于"判定已掌握"。检测过程复用
+  `frontend/js/agent-stream.js` 的工具调用动画，和 onboarding/辅导的 `*/stream` 接口一致。
 
 ## 7. Planning 多 Agent 流程（更完整的 Plan-Execute-Critic 循环）
 
@@ -204,18 +268,26 @@ Planner/Critic 使用 JSON 模式输出并经 pydantic 校验；结构不合法�
 - 首页 `/` 是真实的学习工作台：读写 `/api/study-plan/*`，不再是模拟数据（见第 6 节）；
   `/onboarding` 生成计划后自动在这里生效。`frontend/js/agent-stream.js` 是两个页面共用的
   "NDJSON 流式调用 + 工具调用动画卡片"前端逻辑（ES module，`<script type="module">` 引入）。
+- onboarding 会话持久化（`onboarding_sessions` 表，见第 5 节），重启服务不会丢失正在进行的会话。
+- 跨来源统一的知识点/掌握度模型（`concepts`/`concept_mastery`，见 6.1 节），材料练习和
+  study_plan 节点检测共享同一份掌握度。
+- study_plan 节点掌握度检测（`/api/study-plan/steps/{id}/check`、`/checks/{id}/submit`，
+  见 6.2 节）：完成步骤后双轨自动出题，评分后按确定性阈值自动插入补救步骤。
 - GET /api/health 检查数据库连接；成功返回状态，数据库不可用时返回 503。
 - /docs 提供 FastAPI 交互式接口文档。
 - 数据库持久化、中文读写、异常回滚、路径定位、接口和静态资源测试。
 
 待确认后实现：
 
-- 真实计时器（目前专注时长靠手动确认/修改）、可拖拽调整日期的日程 UI、辅导中途触发材料出题、
-  多计划并行追踪、onboarding 追问/推荐阶段的会话持久化（仍是内存字典）。
+- 真实计时器（目前专注时长靠手动确认/修改）、可拖拽调整日期的日程 UI、多计划并行追踪。
+- 轨道 B 的概念去重只按名称精确匹配，不做语义/向量相似度匹配（见 6.1 节的明确说明，不是疏漏）。
 - 更多 Agent 角色、工具调用（tool use）、无依赖步骤并行执行。
 - 规划结果入库、前端接入 /api/planning/run、长任务异步化/流式输出（Planning 循环本身，和
   onboarding/study_plan 已经做的流式不是一回事）。
-- 业务表、数据初始化及后续表结构变更方式。
+- 业务表、数据初始化及后续表结构变更方式——**项目目前没有迁移框架**，改表结构（比如这次
+  `knowledge_points` 移除 `attempts/errors/streak/weight` 列）只对全新数据库生效，`CREATE
+  TABLE IF NOT EXISTS` 不会改旧表；拉到改了表结构的分支后需要删掉本地 `backend/data/app.db`
+  重新启动服务，让它重建。这个文件本来就是 git-ignored 的本地开发数据，不是什么共享状态。
 
 当前采用单服务结构，暂不引入 Redis、任务队列、微服务或专门的 Agent 框架。出现明确需求后再扩展。
 

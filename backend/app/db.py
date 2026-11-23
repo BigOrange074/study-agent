@@ -25,9 +25,15 @@ def get_connection(database_path: Path | None = None) -> Iterator[sqlite3.Connec
 
 def init_database(database_path: Path | None = None) -> None:
     from app.models.resource import RESOURCE_SCHEMA
+    from app.models.concept import CONCEPT_SCHEMA
     from app.models.learning import LEARNING_SCHEMA
     from app.models.study_plan import STUDY_PLAN_SCHEMA
+    from app.models.step_check import STEP_CHECK_SCHEMA
+    from app.models.onboarding import ONBOARDING_SCHEMA
     with get_connection(database_path) as connection:
         connection.executescript(RESOURCE_SCHEMA)
+        connection.executescript(CONCEPT_SCHEMA)  # knowledge_points 外键引用 concepts，必须先建
         connection.executescript(LEARNING_SCHEMA)
         connection.executescript(STUDY_PLAN_SCHEMA)
+        connection.executescript(STEP_CHECK_SCHEMA)  # 外键引用 study_plan_steps，必须在其后建
+        connection.executescript(ONBOARDING_SCHEMA)

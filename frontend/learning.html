@@ -4,17 +4,24 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>材料练习 · 学习助手</title>
+    <link rel="stylesheet" href="/static/css/sidebar.css" />
     <link rel="stylesheet" href="/static/css/learning.css?v=material-cards" />
   </head>
   <body>
     <a class="skip" href="#workspace">跳到练习内容</a>
-    <header class="topbar">
-      <a class="brand" href="/">学习助手 <span>/ 材料练习</span></a
-      ><span class="top-note">从一次作答，找到下一步</span>
-    </header>
     <button id="library-toggle" class="library-toggle" aria-expanded="false" aria-controls="material-library">选择 / 管理材料</button>
     <div class="shell">
-      <aside id="material-library" class="library" aria-label="材料库">
+      <aside id="material-library" class="library sidebar" aria-label="材料库 / 导航">
+        <a class="brand" href="/">
+          <div class="logo">✦</div>
+          <div><div class="brand-name">AI 学习助手</div><div class="brand-sub">材料练习</div></div>
+        </a>
+        <div class="nav-label">导航</div>
+        <nav class="nav">
+          <a href="/"><span class="ni">⌂</span>学习工作台</a>
+          <a href="/onboarding"><span class="ni">🧭</span>学习规划</a>
+          <a href="/learning" class="active"><span class="ni">📝</span>材料练习</a>
+        </nav>
         <div class="section-label">学习资料</div>
         <h1>我的材料</h1>
         <p class="muted">选择一份材料，开始有针对性的练习。</p>

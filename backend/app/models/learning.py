@@ -8,9 +8,9 @@ CREATE TABLE IF NOT EXISTS knowledge_points (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     resource_id INTEGER NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
     name TEXT NOT NULL, explanation TEXT NOT NULL, evidence TEXT NOT NULL,
-    attempts INTEGER NOT NULL DEFAULT 0, errors INTEGER NOT NULL DEFAULT 0,
-    streak INTEGER NOT NULL DEFAULT 0, weight INTEGER NOT NULL DEFAULT 3,
-    last_practiced TEXT
+    -- 掌握度（attempts/errors/streak/weight）不再存在这张表里，统一记在 concept_mastery
+    -- （见 models/concept.py）：材料练习和 study_plan 节点检测共用同一份掌握度，不是两份。
+    concept_id INTEGER NOT NULL REFERENCES concepts(id)
 );
 CREATE TABLE IF NOT EXISTS learning_quizzes (
     id TEXT PRIMARY KEY,

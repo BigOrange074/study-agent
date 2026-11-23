@@ -53,6 +53,14 @@ def get_resource(resource_id: int) -> dict | None:
         return _record(connection.execute("SELECT * FROM resources WHERE id = ?", (resource_id,)).fetchone())
 
 
+def get_resource_by_url(url: str) -> dict | None:
+    """按 url（resources 表的唯一约束字段）反查资源；study_plan.adopt_plan() 用它把
+    ResourceOption（只有 option_id/url）解析回 resources 表的自增主键，mock 来源的
+    资源没有入库，查不到就是 None，调用方按"无法判断资源来源"处理，不报错。"""
+    with get_connection() as connection:
+        return _record(connection.execute("SELECT * FROM resources WHERE url = ?", (url,)).fetchone())
+
+
 def list_resources(*, source: str | None = None, resource_type: str | None = None, limit: int = 20, offset: int = 0) -> list[dict]:
     if not 1 <= limit <= 100 or offset < 0:
         raise ValueError("limit must be between 1 and 100; offset must be nonnegative")

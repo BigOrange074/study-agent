@@ -119,29 +119,8 @@ p {
   margin-bottom: 8px;
   display: block;
 }
-.topbar {
-  height: 72px;
-  padding: 0 36px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.brand {
-  font-weight: 700;
-  text-decoration: none;
-  color: var(--ink);
-}
-.brand span {
-  font-weight: 400;
-  color: var(--muted);
-  margin-left: 12px;
-}
-.top-note {
-  font-size: 14px;
-  color: var(--muted);
-}
+/* 品牌/导航已经统一到三个页面共用的 /static/css/sidebar.css（.sidebar/.brand/.nav），
+   这里不再自己定义，避免和材料练习页的左侧栏（.library，见下方）样式打架。 */
 .shell {
   max-width: 1500px;
   margin: auto;

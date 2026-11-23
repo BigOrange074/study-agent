@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI 学习助手 · 学习工作台</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/css/sidebar.css">
 <style>
 :root {
   --bg: #f6f7fb;
@@ -47,33 +48,33 @@ a { color: inherit; }
   background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 10px 50px rgba(30,45,90,.06);
 }
 
-/* ---------------- 左侧 ---------------- */
-.sidebar { width: 236px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); }
-.brand { display: flex; align-items: center; gap: 10px; padding: 18px 16px 14px; text-decoration: none; }
-.logo { width: 28px; height: 28px; border-radius: 9px; background: linear-gradient(135deg, #4f86ff, #2f5fd6); color: #fff; display: grid; place-items: center; font-size: 14px; }
-.brand-name { font-size: 13.5px; font-weight: 650; }
-.brand-sub { font-size: 11px; color: var(--muted); }
-.nav-label { font-size: 10.5px; color: var(--muted); padding: 14px 18px 6px; letter-spacing: .04em; }
-.nav { display: flex; flex-direction: column; gap: 2px; padding: 0 10px; }
-.nav a { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px; text-decoration: none; font-size: 12.5px; color: var(--ink-2); transition: background .12s; }
-.nav a:hover { background: #eef2fa; }
-.nav a.active { background: #fff; color: var(--ink); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent), 0 1px 2px rgba(30,40,70,.05); }
-.nav .ni { width: 18px; text-align: center; }
+/* ---------------- 左侧 ----------------
+   品牌头 + 导航（.brand/.logo/.nav/.side-foot 等）统一放进三页共用的
+   /static/css/sidebar.css；这里只管这个页面自己的宽度和计划相关的卡片。 */
+.sidebar { width: 236px; flex-shrink: 0; }
 
-.current-plan { margin: 4px 10px 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
-.current-plan .cp-label { font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
-.current-plan .cp-goal { font-size: 12.5px; font-weight: 600; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.current-plan .cp-pct { margin-top: 8px; display: flex; align-items: baseline; gap: 6px; }
-.current-plan .cp-pct b { font-family: var(--mono); font-size: 15px; color: var(--accent); }
-.current-plan .cp-pct span { font-size: 10.5px; color: var(--muted); }
-.current-plan .track { margin-top: 6px; height: 4px; border-radius: 2px; background: #eceff7; overflow: hidden; }
-.current-plan .fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width .35s ease; }
+.plan-list { margin: 4px 10px 0; display: flex; flex-direction: column; gap: 7px; }
+.plan-card {
+  padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  cursor: pointer; transition: border-color .12s; text-align: left; width: 100%; font: inherit; color: inherit;
+}
+.plan-card:hover { border-color: #c3d2f7; }
+.plan-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.plan-card .cp-label { font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+.plan-card .cp-goal { font-size: 12.5px; font-weight: 600; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.plan-card .cp-pct { margin-top: 8px; display: flex; align-items: baseline; gap: 6px; }
+.plan-card .cp-pct b { font-family: var(--mono); font-size: 15px; color: var(--accent); }
+.plan-card .cp-pct span { font-size: 10.5px; color: var(--muted); }
+.plan-card .track { margin-top: 6px; height: 4px; border-radius: 2px; background: #eceff7; overflow: hidden; }
+.plan-card .fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width .35s ease; }
+.plan-empty { margin: 4px 10px 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 12.5px; color: var(--muted); }
 
-.sidebar-spacer { flex: 1; }
-.side-foot { border-top: 1px solid var(--line); padding: 12px 16px 14px; font-size: 11px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
-.side-foot .row { display: flex; justify-content: space-between; gap: 6px; }
-.dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); margin-right: 5px; vertical-align: 1px; }
-.dot.off { background: var(--faint); }
+.profile-entry {
+  margin: 10px 10px 0; padding: 9px 12px; border: 1px dashed var(--line-2); border-radius: 10px;
+  background: #fff; font-size: 12px; color: var(--ink-2); text-align: left; width: calc(100% - 20px);
+  display: flex; align-items: center; gap: 7px; transition: border-color .12s, color .12s;
+}
+.profile-entry:hover { border-color: #c3d2f7; color: var(--accent); }
 
 /* ---------------- 中间对话 ---------------- */
 .chat-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -208,6 +209,56 @@ textarea::placeholder { color: var(--faint); }
 .confirm-minutes .ok { background: var(--accent); color: #fff; }
 .confirm-minutes .cancel { background: none; color: var(--muted); }
 
+/* 完成步骤后，要不要做个小检测（参考多邻国：可跳过，不强制） */
+.check-offer { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding-left: 19px; flex-wrap: wrap; }
+.check-offer span { font-size: 11.5px; color: var(--ink-2); }
+.check-offer button { font-size: 11px; border: 0; border-radius: 6px; padding: 4px 10px; }
+.check-offer .ok { background: var(--accent); color: #fff; }
+.check-offer .cancel { background: none; color: var(--muted); }
+
+/* 节点检测：题目卡片（对话里展示，和 onboarding.html 的追问卡片同一种视觉语言） */
+.check-card {
+  width: 100%; max-width: 600px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: #fff; padding: 14px 16px; margin-top: 2px;
+}
+.check-q { padding: 10px 0; }
+.check-q + .check-q { border-top: 1px solid #f0f2f7; }
+.check-q-title { font-size: 13px; font-weight: 560; display: flex; gap: 8px; margin-bottom: 9px; line-height: 1.5; }
+.check-q-n {
+  width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; display: grid; place-items: center;
+  font-family: var(--mono); font-size: 11px; background: var(--accent-soft); color: var(--accent);
+}
+.check-q.answered .check-q-n { background: var(--ok); color: #fff; }
+.check-opts { display: flex; flex-wrap: wrap; gap: 7px; padding-left: 28px; }
+.check-opt {
+  border: 1px solid var(--line-2); background: #fff; color: var(--ink-2);
+  border-radius: 20px; padding: 6px 13px; font-size: 12.5px; transition: all .12s;
+}
+.check-opt:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.check-opt.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.check-blank-input {
+  margin-left: 28px; border: 1px solid var(--line-2); border-radius: 8px; padding: 6px 10px;
+  font-size: 12.5px; width: 220px; max-width: calc(100% - 28px); outline: 0;
+}
+.check-blank-input:focus { border-color: var(--accent); }
+.check-card.locked button, .check-card.locked input { pointer-events: none; opacity: .7; }
+.check-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.check-actions .note { font-size: 11px; color: var(--muted); }
+.check-actions .spacer { flex: 1; }
+
+.check-grade { display: flex; gap: 9px; padding: 8px 0; align-items: flex-start; }
+.check-grade + .check-grade { border-top: 1px dashed #edf0f6; }
+.check-grade-ico { width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: #fff; margin-top: 1px; }
+.check-grade.ok .check-grade-ico { background: var(--ok); }
+.check-grade.bad .check-grade-ico { background: var(--err); }
+.check-grade-text { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.check-summary { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.check-inserted {
+  margin-top: 10px; padding: 10px 12px; border-radius: 9px; background: var(--warn-soft); color: #7a5213;
+  font-size: 12px; line-height: 1.7;
+}
+.check-inserted b { display: block; color: #5c3d0e; margin-bottom: 2px; }
+
 .sum { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--muted); padding: 9px 2px 0 47px; }
 .sum b { color: var(--ink-2); font-weight: 500; }
 
@@ -281,8 +332,9 @@ textarea::placeholder { color: var(--faint); }
       <a href="/onboarding"><span class="ni">🧭</span>学习规划</a>
       <a href="/learning"><span class="ni">📝</span>材料练习</a>
     </nav>
-    <div class="nav-label">当前计划</div>
-    <div id="currentPlanCard"></div>
+    <div class="nav-label">我的计划</div>
+    <div id="planList" class="plan-list"></div>
+    <button class="profile-entry" id="profileEntry" type="button">✦ 我的学习画像</button>
     <div class="sidebar-spacer"></div>
     <div class="side-foot">
       <div class="row"><span><span class="dot" id="healthDot"></span>后端</span><b id="healthText">检测中…</b></div>
@@ -332,8 +384,14 @@ const detailEl = $("detail"), detailBody = $("detailBody"), chip = $("stageChip"
 
 $("detailDate").textContent = new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "short" });
 
-let view = null;     // 当前的 ActivePlanView（null = 还没有生效计划）
-let today = null;    // view.week_focus 里 is_today 的那条日期（YYYY-MM-DD），避免本地/服务端时区不一致
+// 多计划并行：plans 是所有生效计划的摘要，planViews 是每条计划各自的完整视图（今日安排
+// 走单独的合并接口，这里主要用来拼"近 7 天专注时长"和"笔记"的跨计划汇总）。
+// selectedPlanId 决定左侧对话框在跟哪条计划聊——辅导对话按计划隔离，没法合并视角。
+let plans = [];          // PlanSummary[]
+let planViews = {};      // plan_id -> ActivePlanView
+let todayItems = [];     // TodayStepItem[]，跨所有生效计划合并、按产品决策默认合并展示
+let selectedPlanId = null;
+let today = null;        // 今天的日期字符串（YYYY-MM-DD），从计划视图的 week_focus 里取，避免本地/服务端时区不一致
 let busy = false;
 
 function fmtMinutes(min) {
@@ -371,7 +429,7 @@ function renderNoPlanChat() {
     <div class="welcome" id="welcome">
       <div class="mark">✦</div>
       <h2>还没有生效的学习计划</h2>
-      <p>先去「学习规划」说一个目标，生成的计划会自动变成这里的工作台——<br>今日安排、进度、专注时长都会随你完成的步骤更新。</p>
+      <p>先去「学习规划」说一个目标，生成的计划会自动变成这里的工作台——<br>今日安排、进度、专注时长都会随你完成的步骤更新。支持同时推进多份计划。</p>
       <a class="btn" href="/onboarding">去生成一份学习计划 →</a>
     </div>`;
 }
@@ -408,12 +466,13 @@ function slotClass(step) {
 }
 
 function scheduleToday() {
-  // 包含「今天及之前」所有步骤（含已完成的，划线展示），而不是只看后端的 today_tasks
-  // （那个列表为了「今日安排」统计特意把已完成的排除掉了）。纯函数：不碰 DOM，返回渲染好的
-  // html 和统计数字，调用方自己决定塞到哪里，避免"先插入空壳再回填"的两次渲染。
-  const steps = view.steps.filter(s => s.scheduled_date && s.scheduled_date <= today);
+  // todayItems 是跨所有生效计划合并的「今天及之前」步骤（含已完成的，划线展示），
+  // 每条带 plan_goal 标注来自哪个计划。纯函数：不碰 DOM，返回渲染好的 html 和统计数字，
+  // 调用方自己决定塞到哪里，避免"先插入空壳再回填"的两次渲染。
+  const steps = todayItems;
   const doneMinutes = steps.filter(s => s.status === "done").reduce((n, s) => n + (s.actual_minutes || 0), 0);
   const doneCount = steps.filter(s => s.status === "done").length;
+  const multiPlan = plans.length > 1;
   const html = !steps.length
     ? `<div class="empty" style="margin-top:0"><b>今天还没有安排</b>下一步会在计划排期后出现。</div>`
     : steps.map(step => `
@@ -426,6 +485,7 @@ function scheduleToday() {
             <div class="task-name" data-tick="${step.id}">${esc(step.description)}</div>
           </div>
           <div class="task-meta">
+            ${multiPlan ? `<span class="note-tag" style="margin-right:5px">${esc(step.plan_goal)}</span>` : ""}
             ${step.status === "done"
               ? `已完成 · ${step.actual_minutes ?? step.estimated_minutes ?? "?"} 分钟`
               : `待开始 · 预计 ${step.estimated_minutes ?? "?"} 分钟${step.resource_title ? ` · 《${esc(step.resource_title)}》` : ""}`}
@@ -438,32 +498,62 @@ function scheduleToday() {
 }
 
 function renderProgress() {
-  const pct = view.overall_percent;
-  return `
-    <div class="overall"><b>${pct}%</b><span>${view.completed_count} / ${view.total_count} 步已完成</span></div>
-    <div class="track"><div class="fill" style="width:0%" data-fill></div></div>`;
+  // 跨所有生效计划汇总（产品决策：合并视角，不是只看某一条）。
+  const completed = plans.reduce((n, p) => n + p.completed_count, 0);
+  const total = plans.reduce((n, p) => n + p.total_count, 0);
+  const pct = total ? Math.round((completed / total) * 100) : 0;
+  return {
+    html: `
+      <div class="overall"><b>${pct}%</b><span>${completed} / ${total} 步已完成</span></div>
+      <div class="track"><div class="fill" style="width:0%" data-fill></div></div>`,
+    pct,
+  };
+}
+
+function mergedWeekFocus() {
+  // 同一批计划的 week_focus 日期序列完全一致（都是同一个 _today() 算出来的近 7 天），
+  // 按日期对齐把每条计划当天完成步骤的分钟数加起来，不引入新的统计逻辑。
+  const base = Object.values(planViews)[0]?.week_focus;
+  if (!base) return [];
+  return base.map((day, i) => ({
+    ...day,
+    minutes: Object.values(planViews).reduce((n, v) => n + (v.week_focus[i]?.minutes || 0), 0),
+  }));
 }
 
 function renderChart() {
-  const max = Math.max(...view.week_focus.map(d => d.minutes), 60);
-  const totalWeek = view.week_focus.reduce((n, d) => n + d.minutes, 0);
-  const bars = view.week_focus.map(d => `
+  const week = mergedWeekFocus();
+  const max = Math.max(...week.map(d => d.minutes), 60);
+  const totalWeek = week.reduce((n, d) => n + d.minutes, 0);
+  const bars = week.map(d => `
     <div class="col ${d.is_today ? "now" : ""} ${d.minutes === 0 ? "zero" : ""}">
       <div class="bar" style="height:0%" data-bar="${Math.max(3, (d.minutes / max) * 100)}" title="${d.minutes ? d.minutes + " 分钟" : "未开始"}"></div>
     </div>`).join("");
-  const labels = view.week_focus.map(d => `<span class="${d.is_today ? "now" : ""}">${esc(d.label)}</span>`).join("");
+  const labels = week.map(d => `<span class="${d.is_today ? "now" : ""}">${esc(d.label)}</span>`).join("");
   return `<div class="chart">${bars}</div><div class="chart-label">${labels}</div>
     <div class="chart-foot"><span>本周合计</span><b>${fmtMinutes(totalWeek)}</b></div>`;
 }
 
+function mergedNotes() {
+  const multiPlan = plans.length > 1;
+  const all = Object.values(planViews).flatMap(v =>
+    v.notes.map(n => ({ ...n, planGoal: v.goal, show: multiPlan }))
+  );
+  all.sort((a, b) => b.id - a.id);
+  return all;
+}
+
 function renderNotes() {
-  if (!view.notes.length) return `<div class="empty" style="margin-top:0"><b>还没有笔记</b>辅导时如果体现出明显的掌握或误区，会自动记在这里。</div>`;
-  return view.notes.map(n => `<div class="note">${n.tag ? `<span class="note-tag">${esc(n.tag)}</span><br>` : ""}${esc(n.text)}</div>`).join("");
+  const notes = mergedNotes();
+  if (!notes.length) return `<div class="empty" style="margin-top:0"><b>还没有笔记</b>辅导时如果体现出明显的掌握或误区，会自动记在这里。</div>`;
+  return notes.map(n => `<div class="note">${n.show ? `<span class="note-tag">${esc(n.planGoal)}</span><br>` : ""}${n.tag ? `<span class="note-tag">${esc(n.tag)}</span><br>` : ""}${esc(n.text)}</div>`).join("");
 }
 
 function renderDetail() {
-  if (!view) { renderDetailEmpty(); return; }
+  if (!plans.length) { renderDetailEmpty(); return; }
   const schedule = scheduleToday();
+  const progress = renderProgress();
+  const notes = mergedNotes();
   detailBody.innerHTML = `
     <section class="sec">
       <div class="sec-head"><h4>今日安排</h4><span class="count">${schedule.countLabel}</span></div>
@@ -471,21 +561,21 @@ function renderDetail() {
       <div class="sum"><span>今日专注</span><b>${schedule.focusLabel}</b></div>
     </section>
     <section class="sec">
-      <div class="sec-head"><h4>总体进度</h4><span class="count">${esc(view.goal)}</span></div>
-      ${renderProgress()}
+      <div class="sec-head"><h4>总体进度</h4><span class="count">${plans.length} 个计划</span></div>
+      ${progress.html}
     </section>
     <section class="sec">
       <div class="sec-head"><h4>专注时长</h4><span class="count">近 7 天 · 分钟</span></div>
       ${renderChart()}
     </section>
     <section class="sec">
-      <div class="sec-head"><h4>从对话里记下的</h4><span class="count">${view.notes.length} 条</span></div>
+      <div class="sec-head"><h4>从对话里记下的</h4><span class="count">${notes.length} 条</span></div>
       <div id="notes">${renderNotes()}</div>
     </section>`;
   // 用动画把填充量补上去（和原来的交互保持一致）
   requestAnimationFrame(() => {
     const fill = detailBody.querySelector("[data-fill]");
-    if (fill) fill.style.width = view.overall_percent + "%";
+    if (fill) fill.style.width = progress.pct + "%";
     detailBody.querySelectorAll("[data-bar]").forEach(bar => { bar.style.height = bar.dataset.bar + "%"; });
   });
   bindScheduleEvents();
@@ -499,7 +589,7 @@ function bindScheduleEvents() {
 }
 
 function onTickClick(stepId) {
-  const step = view.steps.find(s => s.id === stepId);
+  const step = todayItems.find(s => s.id === stepId);
   if (!step) return;
   if (step.status === "done") { reopenStep(stepId); return; }
   const slot = document.querySelector(`.confirm-slot[data-confirm-slot="${stepId}"]`);
@@ -525,44 +615,190 @@ async function api(path, body) {
   return data;
 }
 
+/* ================= 节点掌握度检测：完成步骤后，要不要做个小检测 ================= */
+// 参考多邻国：可以跳过，不强制；对不对、要不要调整后续计划全部由后端的确定性规则决定
+// （见 services/step_check.py），前端只负责出题/收集作答/展示结果。
+
+function offerCheck(stepId) {
+  const slot = document.querySelector(`.confirm-slot[data-confirm-slot="${stepId}"]`);
+  if (!slot) return;
+  slot.innerHTML = `
+    <div class="check-offer">
+      <span>要不要做个小检测，看看掌握得怎么样？</span>
+      <button class="ok" type="button" data-start>开始检测</button>
+      <button class="cancel" type="button" data-skip>跳过</button>
+    </div>`;
+  slot.querySelector("[data-start]").addEventListener("click", () => {
+    slot.innerHTML = `<div class="check-offer"><span>检测在左侧对话里进行…</span></div>`;
+    beginCheck(stepId);
+  });
+  slot.querySelector("[data-skip]").addEventListener("click", () => { slot.innerHTML = ""; });
+}
+
+async function beginCheck(stepId) {
+  const tools = addToolsCard("正在为这一步出题");
+  let check;
+  try {
+    check = await streamNdjson(`/api/study-plan/steps/${stepId}/check/stream`, {}, tools.onEvent);
+    tools.finish(true);
+  } catch (err) {
+    tools.finish(false, "出题失败");
+    addText(`检测没能生成：${err.message}`, "ai", "err");
+    return;
+  }
+  if (!check) {
+    addText("这一步目前的内容还不够生成检测，跳过也没关系。", "ai");
+    return;
+  }
+  addCheckQuestionsCard(check);
+}
+
+function addCheckQuestionsCard(check) {
+  const body = addRow("ai");
+  const lead = document.createElement("div");
+  lead.className = "bubble";
+  lead.textContent = `来做 ${check.questions.length} 道题，检验一下刚才的掌握程度：`;
+  body.appendChild(lead);
+
+  const card = document.createElement("div");
+  card.className = "check-card";
+  const answers = check.questions.map(() => "");
+  card.innerHTML = check.questions.map((q, i) => {
+    const inner = q.options.length
+      ? `<div class="check-opts">${q.options.map(o =>
+          `<button type="button" class="check-opt" data-q="${i}" data-v="${esc(o)}">${esc(o)}</button>`
+        ).join("")}</div>`
+      : `<input class="check-blank-input" data-q="${i}" placeholder="填空作答…" maxlength="200">`;
+    return `<div class="check-q" data-qi="${i}">
+      <div class="check-q-title"><span class="check-q-n">${i + 1}</span><span>${esc(q.prompt)}</span></div>
+      ${inner}
+    </div>`;
+  }).join("") + `<div class="check-actions"><span class="note" id="checkNote-${check.id}">还有 ${check.questions.length} 道题未作答</span><span class="spacer"></span><button class="btn" type="button" disabled>提交</button></div>`;
+  body.appendChild(card);
+
+  const submit = card.querySelector(".btn");
+  const note = card.querySelector(".note");
+  function refresh() {
+    card.querySelectorAll(".check-q").forEach(q => q.classList.toggle("answered", !!answers[+q.dataset.qi].trim()));
+    const left = answers.filter(a => !a.trim()).length;
+    note.textContent = left ? `还有 ${left} 道题未作答` : "都答好了，可以提交";
+    submit.disabled = left > 0;
+  }
+  card.addEventListener("click", e => {
+    const b = e.target.closest(".check-opt");
+    if (!b || card.classList.contains("locked")) return;
+    const i = +b.dataset.q;
+    card.querySelectorAll(`.check-opt[data-q="${i}"]`).forEach(x => x.classList.remove("on"));
+    b.classList.add("on");
+    answers[i] = b.dataset.v;
+    refresh();
+  });
+  card.querySelectorAll(".check-blank-input").forEach(inp => inp.addEventListener("input", () => {
+    answers[+inp.dataset.q] = inp.value;
+    refresh();
+  }));
+  submit.addEventListener("click", () => {
+    if (submit.disabled) return;
+    card.classList.add("locked");
+    submit.textContent = "已提交";
+    const answerMap = {};
+    check.questions.forEach((q, i) => { answerMap[q.id] = answers[i].trim(); });
+    submitCheck(check.id, answerMap);
+  });
+  refresh();
+  scrollDown();
+}
+
+async function submitCheck(checkId, answerMap) {
+  const tools = addToolsCard("正在批改这轮检测");
+  let result;
+  try {
+    result = await streamNdjson(`/api/study-plan/checks/${checkId}/submit/stream`, { answers: answerMap }, tools.onEvent);
+    tools.finish(true);
+  } catch (err) {
+    tools.finish(false, "批改失败");
+    addText(`提交失败：${err.message}`, "ai", "err");
+    return;
+  }
+  addCheckResultCard(result);
+  if (result.inserted_step) await refreshWorkbench(); // 新插入的补救步骤要立刻出现在今日安排里
+}
+
+function addCheckResultCard(result) {
+  const body = addRow("ai");
+  const card = document.createElement("div");
+  card.className = "check-card";
+  card.innerHTML = result.grades.map(g => `
+    <div class="check-grade ${g.correct ? "ok" : "bad"}">
+      <div class="check-grade-ico">${g.correct ? "✓" : "✗"}</div>
+      <div class="check-grade-text">${esc(g.feedback)}</div>
+    </div>`).join("") + `<div class="check-summary">${esc(result.summary)}</div>`;
+  if (result.inserted_step) {
+    const s = result.inserted_step;
+    const note = document.createElement("div");
+    note.className = "check-inserted";
+    note.innerHTML = `<b>已为你安排一个补充步骤</b>${esc(s.step.description)}<br><span style="opacity:.85">${esc(s.reason)}</span>`;
+    card.appendChild(note);
+  }
+  body.appendChild(card);
+  scrollDown();
+}
+
 async function completeStep(stepId, actualMinutes) {
   try {
-    view = await api(`/api/study-plan/steps/${stepId}/complete`, actualMinutes ? { actual_minutes: actualMinutes } : {});
-    renderDetail();
+    await api(`/api/study-plan/steps/${stepId}/complete`, actualMinutes ? { actual_minutes: actualMinutes } : {});
+    await refreshWorkbench();
+    offerCheck(stepId); // 完成即可能有检测：confirm-slot 在 renderDetail() 里会被重建，所以要在那之后注入
   } catch (err) {
     addText(`标记完成失败：${err.message}`, "ai", "err");
   }
 }
 async function reopenStep(stepId) {
   try {
-    view = await api(`/api/study-plan/steps/${stepId}/reopen`);
-    renderDetail();
+    await api(`/api/study-plan/steps/${stepId}/reopen`);
+    await refreshWorkbench();
   } catch (err) {
     addText(`取消完成失败：${err.message}`, "ai", "err");
   }
 }
 
-/* ================= 左侧「当前计划」卡片 ================= */
-function renderCurrentPlanCard() {
-  const el = $("currentPlanCard");
-  if (!view) {
-    el.innerHTML = `<div class="current-plan"><div class="cp-label">暂无生效计划</div><div class="cp-goal" style="color:var(--muted);font-weight:500">去「学习规划」生成一份</div></div>`;
+/* ================= 左侧「我的计划」列表 ================= */
+function planCardHtml(p) {
+  return `
+    <button class="plan-card ${p.id === selectedPlanId ? "active" : ""}" data-plan="${p.id}" type="button">
+      <div class="cp-label">目标</div>
+      <div class="cp-goal">${esc(p.goal)}</div>
+      <div class="cp-pct"><b>${p.overall_percent}%</b><span>${p.completed_count} / ${p.total_count} 步</span></div>
+      <div class="track"><div class="fill" style="width:${p.overall_percent}%"></div></div>
+    </button>`;
+}
+
+function renderPlanList() {
+  const el = $("planList");
+  if (!plans.length) {
+    el.innerHTML = `<div class="plan-empty">暂无生效计划，去「学习规划」生成一份</div>`;
     return;
   }
-  el.innerHTML = `
-    <div class="current-plan">
-      <div class="cp-label">目标</div>
-      <div class="cp-goal">${esc(view.goal)}</div>
-      <div class="cp-pct"><b>${view.overall_percent}%</b><span>${view.completed_count} / ${view.total_count} 步</span></div>
-      <div class="track"><div class="fill" style="width:${view.overall_percent}%"></div></div>
-    </div>`;
+  el.innerHTML = plans.map(planCardHtml).join("");
+  el.querySelectorAll("[data-plan]").forEach(btn => {
+    btn.addEventListener("click", () => selectPlan(+btn.dataset.plan));
+  });
+}
+
+async function selectPlan(planId) {
+  if (planId === selectedPlanId) return;
+  selectedPlanId = planId;
+  renderPlanList();
+  const plan = plans.find(p => p.id === planId);
+  $("paneTitle").textContent = plan ? plan.goal : "学习工作台";
+  await loadHistory();
 }
 
 /* ================= 聊天：加载历史 + 发送 ================= */
 async function loadHistory() {
-  if (!view) return;
+  if (!selectedPlanId) return;
   try {
-    const messages = await (await fetch("/api/study-plan/tutor/messages")).json();
+    const messages = await (await fetch(`/api/study-plan/tutor/messages?plan_id=${selectedPlanId}`)).json();
     if (!Array.isArray(messages) || !messages.length) { renderChatWelcome(); return; }
     chatInner.innerHTML = "";
     messages.forEach(m => addText(m.text, m.role === "user" ? "me" : "ai"));
@@ -573,19 +809,21 @@ async function loadHistory() {
 
 async function handleSend() {
   const raw = inputEl.value.trim();
-  if (!raw || busy || !view) return;
+  if (!raw || busy || !selectedPlanId) return;
   busy = true; sendEl.disabled = true;
   inputEl.value = ""; inputEl.style.height = "auto";
   addText(raw, "me");
 
   const tools = addToolsCard("辅导老师思考中");
   try {
-    const turn = await streamNdjson("/api/study-plan/tutor/messages/stream", { message: raw }, tools.onEvent);
+    const turn = await streamNdjson(
+      `/api/study-plan/tutor/messages/stream?plan_id=${selectedPlanId}`, { message: raw }, tools.onEvent
+    );
     tools.finish(true);
     addText(turn.reply, "ai");
     if (turn.note) {
       addText(`📝 已记下：${turn.note}`, "ai", "note");
-      await refreshPlanView(); // 笔记已经持久化了，刷新右侧工作台让新笔记立刻出现
+      await refreshWorkbench(); // 笔记已经持久化了，刷新右侧工作台让新笔记立刻出现（不重新加载聊天记录）
     }
   } catch (err) {
     tools.finish(false, "调用失败");
@@ -595,21 +833,60 @@ async function handleSend() {
   }
 }
 
-/* ================= 初始化 ================= */
-async function refreshPlanView() {
-  // 只刷新 view 本身 + 左侧「当前计划」卡片 + 右侧工作台，不碰聊天记录（避免重复加载历史消息）。
-  const res = await fetch("/api/study-plan/active");
-  view = await res.json();
-  today = view ? view.week_focus.find(d => d.is_today)?.date : null;
-  renderCurrentPlanCard();
-  renderDetail();
-  return view;
+/* ================= 我的学习画像 ================= */
+async function openProfile() {
+  const tools = addToolsCard("正在生成学习画像");
+  let profile;
+  try {
+    const res = await fetch("/api/learning-profile", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}),
+    });
+    profile = await res.json();
+    if (!res.ok) throw new Error(profile.detail || `请求失败（HTTP ${res.status}）`);
+    tools.finish(true);
+  } catch (err) {
+    tools.finish(false, "生成失败");
+    addText(`学习画像生成失败：${err.message}`, "ai", "err");
+    return;
+  }
+  const body = addRow("ai");
+  const card = document.createElement("div");
+  card.className = "check-card";
+  const missing = profile.missing_information?.length
+    ? `<div class="check-summary">数据不足：${profile.missing_information.map(esc).join("；")}</div>` : "";
+  card.innerHTML = `<div class="check-summary" style="margin-top:0;padding-top:0;border-top:0">${esc(profile.summary || profile.learning_context || "暂无足够数据生成画像。")}</div>${missing}`;
+  body.appendChild(card);
+  scrollDown();
 }
 
-async function fetchActive() {
-  await refreshPlanView();
-  if (view) {
-    $("paneTitle").textContent = view.goal;
+/* ================= 初始化 ================= */
+async function refreshWorkbench() {
+  // 多计划并行：plans/todayItems 跨所有生效计划聚合；planViews 是每条计划各自的完整视图，
+  // 用来拼"近 7 天专注时长"和"笔记"的跨计划汇总。不碰聊天记录（避免重复加载历史消息）。
+  const [planList, today_] = await Promise.all([
+    fetch("/api/study-plan/plans").then(r => r.json()),
+    fetch("/api/study-plan/today").then(r => r.json()),
+  ]);
+  plans = planList;
+  todayItems = today_;
+  planViews = plans.length
+    ? Object.fromEntries(
+        await Promise.all(plans.map(p => fetch(`/api/study-plan/plans/${p.id}`).then(r => r.json()).then(v => [v.id, v])))
+      )
+    : {};
+  if (!selectedPlanId || !plans.some(p => p.id === selectedPlanId)) {
+    selectedPlanId = plans[0]?.id ?? null; // plans 按 id DESC 排，plans[0] 是最近创建的一条
+  }
+  today = Object.values(planViews)[0]?.week_focus.find(d => d.is_today)?.date ?? null;
+  renderPlanList();
+  renderDetail();
+}
+
+async function init() {
+  await refreshWorkbench();
+  if (plans.length) {
+    const plan = plans.find(p => p.id === selectedPlanId);
+    $("paneTitle").textContent = plan ? plan.goal : "学习工作台";
     $("dToggle").classList.add("ready");
     await loadHistory();
   } else {
@@ -626,6 +903,7 @@ $("dClose").addEventListener("click", closeDrawer);
 $("backdrop").addEventListener("click", closeDrawer);
 window.addEventListener("resize", () => { if (!isDrawer()) closeDrawer(); });
 
+$("profileEntry").addEventListener("click", openProfile);
 sendEl.addEventListener("click", handleSend);
 inputEl.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); handleSend(); } });
 inputEl.addEventListener("input", () => { inputEl.style.height = "auto"; inputEl.style.height = Math.min(inputEl.scrollHeight, 150) + "px"; });
@@ -634,7 +912,7 @@ fetch("/api/health").then(r => r.ok ? r.json() : Promise.reject()).then(() => {
   $("healthText").textContent = "已连接";
 }).catch(() => { $("healthDot").classList.add("off"); $("healthText").textContent = "未连接"; });
 
-fetchActive();
+init();
 </script>
 </body>
 </html>

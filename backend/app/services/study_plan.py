@@ -1,8 +1,11 @@
-"""学习工作台的编排：把 onboarding 生成的 LearningPlan 存成"当前生效计划"并随时间追踪。
+"""学习工作台的编排：把 onboarding 生成的 LearningPlan 存成"生效计划"并随时间追踪。
 
-同一时间只有一条 status='active' 的计划（见 models/study_plan.py）；onboarding 的
-OnboardingService.select() 生成计划后会调用这里的 adopt_plan()，工作台首页只读
-get_active_plan_view() 这一条，不碰 onboarding 的会话状态。
+支持多条计划同时生效（status='active'，见 models/study_plan.py）：adopt_plan() 不会
+归档已有的计划，用户可以在「学习规划」里随时再生成一份新的，旧计划不受影响，数量不设
+上限。list_active_plans() 列出所有生效计划的摘要；get_plan_view(plan_id) 读单个计划的
+完整视图；get_today_overview() 跨所有生效计划合并"今日安排"（产品决策：默认合并展示，
+不是只看某一个计划）。get_active_plan_view() 保留作为不传 plan_id 时的兼容包装（取"最近
+创建的一条"），只给老代码/老测试用，新代码一律传 plan_id。
 """
 import json
 import sqlite3
@@ -12,7 +15,17 @@ from app.agents.progress import tool_call
 from app.agents.workbench import TutorAgent
 from app.db import get_connection
 from app.schemas.onboarding import LearningPlan, PlanStep, ResourceOption
-from app.schemas.study_plan import ActivePlanView, ChatMessage, DayFocus, PersistedStep, PlanNote, TutorTurn
+from app.schemas.study_plan import (
+    ActivePlanView,
+    ChatMessage,
+    DayFocus,
+    PersistedStep,
+    PlanNote,
+    PlanSummary,
+    TodayStepItem,
+    TutorTurn,
+)
+from app.services import resources as resource_service
 
 _WEEKDAY_LABELS = ["一", "二", "三", "四", "五", "六", "日"]  # date.weekday(): 0=周一
 
@@ -68,10 +81,10 @@ def schedule_steps(steps: list[PlanStep]) -> dict[int, str]:
 
 
 def adopt_plan(normalized_goal: str, plan: LearningPlan, options_by_id: dict[str, ResourceOption]) -> int:
-    """归档旧的 active 计划（保留历史，不删除），把新计划存成当前生效计划。返回新计划 id。"""
+    """把新计划存成一条生效计划。多计划并行：不归档任何已有的 active 计划，用户可以
+    同时推进多份计划。返回新计划 id。"""
     dates = schedule_steps(plan.steps)
     with get_connection() as connection:
-        connection.execute("UPDATE study_plans SET status = 'archived' WHERE status = 'active'")
         cursor = connection.execute(
             "INSERT INTO study_plans (goal, summary, status, created_at) VALUES (?, ?, 'active', ?)",
             (normalized_goal, plan.summary, _now()),
@@ -79,15 +92,24 @@ def adopt_plan(normalized_goal: str, plan: LearningPlan, options_by_id: dict[str
         plan_id = cursor.lastrowid
         for step in plan.steps:
             option = options_by_id.get(step.resource_ref) if step.resource_ref else None
+            # ResourceOption 没有单独的 "summary" 字段，reason 就是模型结合用户情况写的
+            # 分析文字，内容上最接近；key_points 原样保留。两者是节点检测轨道 B（没有原文
+            # 可用时）唯一能依据的素材，之前落库时被丢弃，现在存起来。
+            resource_row = resource_service.get_resource_by_url(option.url) if option else None
+            resource_id = resource_row["id"] if resource_row else None
             connection.execute(
                 """INSERT INTO study_plan_steps
-                   (plan_id, step_no, description, depends_on, resource_title, resource_url,
-                    resource_type, estimated_minutes, scheduled_date, status)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'todo')""",
+                   (plan_id, step_no, description, depends_on, resource_id, resource_title, resource_url,
+                    resource_type, resource_summary, resource_key_points, estimated_minutes, scheduled_date, status)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'todo')""",
                 (
                     plan_id, step.id, step.description, json.dumps(step.depends_on),
+                    resource_id,
                     option.title if option else None, option.url if option else None,
-                    option.type if option else None, step.estimated_minutes, dates.get(step.id),
+                    option.type if option else None,
+                    option.reason if option else None,
+                    json.dumps(option.key_points, ensure_ascii=False) if option else "[]",
+                    step.estimated_minutes, dates.get(step.id),
                 ),
             )
         return plan_id
@@ -95,24 +117,34 @@ def adopt_plan(normalized_goal: str, plan: LearningPlan, options_by_id: dict[str
 
 def _row_to_step(row: sqlite3.Row) -> PersistedStep:
     return PersistedStep(
-        id=row["id"], step_no=row["step_no"], description=row["description"],
-        depends_on=json.loads(row["depends_on"]), resource_title=row["resource_title"],
-        resource_url=row["resource_url"], resource_type=row["resource_type"],
+        id=row["id"], plan_id=row["plan_id"], step_no=row["step_no"], description=row["description"],
+        depends_on=json.loads(row["depends_on"]), resource_id=row["resource_id"],
+        resource_title=row["resource_title"], resource_url=row["resource_url"], resource_type=row["resource_type"],
+        resource_summary=row["resource_summary"], resource_key_points=json.loads(row["resource_key_points"]),
         estimated_minutes=row["estimated_minutes"], scheduled_date=row["scheduled_date"],
         status=row["status"], completed_at=row["completed_at"], actual_minutes=row["actual_minutes"],
+        inserted_reason=row["inserted_reason"],
     )
 
 
 def _active_plan_row(connection) -> sqlite3.Row | None:
+    """兼容包装专用：取"最近创建的一条 active 计划"。多计划场景下新代码应该用
+    list_active_plans() / get_plan_view(plan_id)，不要依赖"唯一一条"的假设。"""
     return connection.execute(
         "SELECT * FROM study_plans WHERE status = 'active' ORDER BY id DESC LIMIT 1"
     ).fetchone()
 
 
-def _require_active_plan_row(connection) -> sqlite3.Row:
-    row = _active_plan_row(connection)
+def _plan_row(connection, plan_id: int) -> sqlite3.Row | None:
+    return connection.execute(
+        "SELECT * FROM study_plans WHERE id = ? AND status = 'active'", (plan_id,)
+    ).fetchone()
+
+
+def _require_plan_row(connection, plan_id: int) -> sqlite3.Row:
+    row = _plan_row(connection, plan_id)
     if row is None:
-        raise StudyPlanError("当前没有生效的学习计划，请先在「学习规划」里生成一份")
+        raise StudyPlanError(f"计划不存在或已归档: {plan_id}")
     return row
 
 
@@ -133,11 +165,11 @@ def _week_focus(steps: list[PersistedStep], today) -> list[DayFocus]:
     ]
 
 
-def get_active_plan_view() -> ActivePlanView | None:
+def get_plan_view(plan_id: int) -> ActivePlanView:
+    """按 id 查询单个计划的完整视图；plan_id 对应的计划不存在或已归档则抛 StudyPlanError
+    （API 层接成 404）。多计划场景下，查看某一条计划的完整时间线走这个函数。"""
     with get_connection() as connection:
-        plan_row = _active_plan_row(connection)
-        if plan_row is None:
-            return None
+        plan_row = _require_plan_row(connection, plan_id)
         plan_id = plan_row["id"]
         steps = [
             _row_to_step(r)
@@ -164,11 +196,102 @@ def get_active_plan_view() -> ActivePlanView | None:
     )
 
 
+def get_active_plan_view() -> ActivePlanView | None:
+    """兼容包装：不传 plan_id 时返回"最近创建的一条生效计划"的视图，没有生效计划则返回
+    None（前端用于判断是否展示空态引导）。多计划场景下的新前端代码应改用
+    list_active_plans()/get_plan_view(plan_id)，这里只服务旧调用点和过渡期测试。"""
+    with get_connection() as connection:
+        plan_row = _active_plan_row(connection)
+    if plan_row is None:
+        return None
+    return get_plan_view(plan_row["id"])
+
+
+def list_active_plans() -> list[PlanSummary]:
+    """所有生效计划的摘要，供侧栏计划列表/切换器使用。数量不设上限：用户要不要再生成
+    新计划、要不要手动归档旧计划，完全由自己决定（本轮不提供手动归档接口）。"""
+    with get_connection() as connection:
+        plan_rows = connection.execute(
+            "SELECT * FROM study_plans WHERE status = 'active' ORDER BY id DESC"
+        ).fetchall()
+        summaries = []
+        for plan_row in plan_rows:
+            counts = connection.execute(
+                "SELECT COUNT(*) AS total, SUM(status = 'done') AS completed "
+                "FROM study_plan_steps WHERE plan_id = ?",
+                (plan_row["id"],),
+            ).fetchone()
+            total = counts["total"] or 0
+            completed = counts["completed"] or 0
+            summaries.append(
+                PlanSummary(
+                    id=plan_row["id"], goal=plan_row["goal"], summary=plan_row["summary"],
+                    created_at=plan_row["created_at"], completed_count=completed, total_count=total,
+                    overall_percent=round(completed / total * 100) if total else 0,
+                )
+            )
+        return summaries
+
+
+def get_today_overview() -> list[TodayStepItem]:
+    """跨所有生效计划合并"今日安排"（产品决策：默认合并展示，不是只看某一个计划）：
+    取每个计划里 scheduled_date 不晚于今天的步骤（含已完成的，前端据此划线展示，和单计划
+    视图里 today_tasks 排除已完成不同），每条标注来源计划的目标文案，供前端渲染小标签。"""
+    today_str = _today().isoformat()
+    with get_connection() as connection:
+        plan_rows = connection.execute(
+            "SELECT id, goal FROM study_plans WHERE status = 'active'"
+        ).fetchall()
+        items = []
+        for plan_row in plan_rows:
+            rows = connection.execute(
+                "SELECT * FROM study_plan_steps WHERE plan_id = ? AND scheduled_date IS NOT NULL "
+                "AND scheduled_date <= ? ORDER BY step_no",
+                (plan_row["id"], today_str),
+            ).fetchall()
+            for r in rows:
+                step = _row_to_step(r)
+                items.append(TodayStepItem(**step.model_dump(), plan_goal=plan_row["goal"]))
+    items.sort(key=lambda s: (s.scheduled_date or "", s.plan_id, s.step_no))
+    return items
+
+
 def _get_step_row(connection, step_id: int) -> sqlite3.Row:
     row = connection.execute("SELECT * FROM study_plan_steps WHERE id = ?", (step_id,)).fetchone()
     if row is None:
         raise StudyPlanError(f"步骤不存在: {step_id}")
     return row
+
+
+def get_step(step_id: int) -> PersistedStep:
+    with get_connection() as connection:
+        return _row_to_step(_get_step_row(connection, step_id))
+
+
+def insert_remedial_step(plan_id: int, after_step_id: int, description: str, reason: str) -> PersistedStep:
+    """在 after_step_id 之后插入一条新步骤：依赖它、排在它的下一天。只被
+    services/step_check.py 在节点检测没通过时调用——不触碰其它步骤的日期和依赖关系，
+    新步骤是依赖 after_step 的一条平行插入，plan 里原本依赖 after_step 的后续步骤
+    保持不变（不会被改成依赖这条新插入的步骤），所以完成这条补救步骤不是推进主线的前提。"""
+    with get_connection() as connection:
+        after_row = _get_step_row(connection, after_step_id)
+        max_step_no = connection.execute(
+            "SELECT MAX(step_no) AS m FROM study_plan_steps WHERE plan_id = ?", (plan_id,)
+        ).fetchone()["m"]
+        new_step_no = (max_step_no or 0) + 1
+        new_date = (
+            (date.fromisoformat(after_row["scheduled_date"]) + timedelta(days=1)).isoformat()
+            if after_row["scheduled_date"] else None
+        )
+        cursor = connection.execute(
+            """INSERT INTO study_plan_steps
+               (plan_id, step_no, description, depends_on, estimated_minutes, scheduled_date, status, inserted_reason)
+               VALUES (?, ?, ?, ?, ?, ?, 'todo', ?)""",
+            (plan_id, new_step_no, description, json.dumps([after_row["step_no"]]), 20, new_date, reason),
+        )
+        return _row_to_step(
+            connection.execute("SELECT * FROM study_plan_steps WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        )
 
 
 def complete_step(step_id: int, actual_minutes: int | None = None) -> PersistedStep:
@@ -206,20 +329,20 @@ def _build_tutor_context(plan_row: sqlite3.Row, steps: list[PersistedStep]) -> s
     return "\n".join(lines)
 
 
-def list_tutor_messages() -> list[ChatMessage]:
+def list_tutor_messages(plan_id: int) -> list[ChatMessage]:
+    """按 plan_id 隔离的聊天记录：多计划并行时每条计划各自有一份辅导对话，不共享。"""
     with get_connection() as connection:
-        plan_row = _require_active_plan_row(connection)
+        _require_plan_row(connection, plan_id)
         rows = connection.execute(
             "SELECT role, text, created_at FROM study_plan_messages WHERE plan_id = ? ORDER BY id",
-            (plan_row["id"],),
+            (plan_id,),
         ).fetchall()
     return [ChatMessage(role=r["role"], text=r["text"], created_at=r["created_at"]) for r in rows]
 
 
-def send_tutor_message(text: str) -> TutorTurn:
+def send_tutor_message(plan_id: int, text: str) -> TutorTurn:
     with get_connection() as connection:
-        plan_row = _require_active_plan_row(connection)
-        plan_id = plan_row["id"]
+        plan_row = _require_plan_row(connection, plan_id)
         history_rows = connection.execute(
             "SELECT role, text FROM study_plan_messages WHERE plan_id = ? ORDER BY id DESC LIMIT 12",
             (plan_id,),
