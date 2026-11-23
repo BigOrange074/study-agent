@@ -52,6 +52,7 @@ class ActivePlanView(BaseModel):
     goal: str
     summary: str
     created_at: str
+    pinned: bool = False
     steps: list[PersistedStep]
     today_tasks: list[PersistedStep]
     notes: list[PlanNote]
@@ -62,13 +63,15 @@ class ActivePlanView(BaseModel):
 
 
 class PlanSummary(BaseModel):
-    """GET /api/study-plan/plans 的列表项：多计划并行时侧栏的计划列表/切换器用，
-    只含进度摘要，不含完整步骤数据。"""
+    """GET /api/study-plan/plans 的列表项：多计划并行时侧栏的计划列表用，只含进度摘要，
+    不含完整步骤数据。置顶（pinned）影响排序，不影响"是否同时生效"——多计划并行下没有
+    "切换唯一 active 计划"这个概念，每条摘要本身就是一条当前生效的计划。"""
 
     id: int
     goal: str
     summary: str
     created_at: str
+    pinned: bool
     completed_count: int
     total_count: int
     overall_percent: int
@@ -79,6 +82,10 @@ class TodayStepItem(PersistedStep):
     每条步骤额外带上来源计划的目标，供前端展示小标签区分来自哪个计划。"""
 
     plan_goal: str
+
+
+class PinPlanRequest(BaseModel):
+    pinned: bool
 
 
 class CompleteStepRequest(BaseModel):

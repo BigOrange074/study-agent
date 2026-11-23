@@ -1,5 +1,9 @@
 # 开发交接文档（HANDOFF）
 
+2026-11-23：工作台侧栏增加历史计划列表，卡片右上角悬停/键盘聚焦显示置顶和删除图标；触屏常显。新增 GET `/api/study-plan/plans`、POST `/plans/{id}/pin`、DELETE `/plans/{id}`。删除经前端确认，外键级联删除本计划步骤、笔记及聊天。启动时兼容升级旧数据库，新增 `study_plans.pinned_at`，保留已有记录。**本分支（`feat/apify-vulnv-youtube-sources`）合并这条改动时做了调整**：原实现是"同一时间只有一条 active 计划 + 可切换/历史浏览"，带 `POST /plans/{id}/activate`；本分支已经把工作台改成多计划并行（所有生效计划同时展示，见下方"多计划并行"一条），和"切换唯一 active 计划"的设计冲突，所以合并时去掉了 `activate_plan()`/`/activate` 端点，置顶只改变列表排序，不再有"当前计划"这个单数概念——详见下方合并记录一条。
+
+2026-11-23：分支 `codex/enable-deepseek-youtube` 按用户要求开启本地真实调用：git-ignored 的 `backend/.env` 设置 `LLM_PROVIDER=deepseek`、`EXTERNAL_RETRIEVAL_PROVIDER=youtube`，保留已有密钥。材料练习及共享 LangChain 模型工厂显式关闭 thinking，以兼容强制 tool_choice，修复此前 DeepSeek 400。自编 Python 短文本验证两个 DeepSeek 结构化入口成功；临时数据库验证 YouTube 实时返回 5 条视频，未发送用户材料。YouTube 5 项测试通过；无提交或推送。
+
 2026-11-23：新增独立学习画像 Agent，分支 feat/learning-profile-agent（已合并进 main）。POST /api/learning-profile 支持整体、字符串或列表领域查询；五个只读工具自主检索真实材料、练习及计划活动，响应带短证据编号及原始来源。默认模拟画像与既有规划调用保持原状。全量92项测试通过，真实领域画像成功；详见 LEARNING_PROFILE.md。scenario.html 仍是此前未提交的独立试玩文件。
 
 2026-11-22：分支 feat/learning-history-tools 增加 get_learning_history，只读当前知识点最近五次已评分记录，两个 Agent 共享；轮次保存历史快照及 graded_at，旧记录明确使用创建时间近似。材料练习12项通过，真实两轮30.95秒；全量89项有5项原工作台日期断言失败（本地日期与UTC差异）。未提交推送。详见整体实现文档“知识点历史记忆工具”。
@@ -7,6 +11,30 @@
 最后更新：2026-11-23（多计划并行 + 融合学习画像 Agent + 三页侧栏 UI 统一，详见下方最新一条）
 
 ## 当前状态与开发日志
+
+**2026-11-23（再续）：合并队友的「工作台计划历史/置顶/删除」PR，调和两套不同的多计划设计**。
+推送上一条改动发 PR 后，GitHub 提示和刚合并进 main 的 `feat/workbench-plan-management`
+（PR #5）冲突——队友独立做了同一个"维持多个计划"的需求，但方向不同：队友的实现是**同一
+时间仍只有一条 active 计划**，新增历史计划列表 + 置顶 + 删除 + "切换哪条为 active"
+（`activate_plan()`、`study_plans.pinned_at` 列、`POST /plans/{id}/{pin,activate}`、
+`DELETE /plans/{id}`）；本分支是**多条计划同时生效**（上一条记录）。两者在
+`services/study_plan.py`/`api/study_plan.py`/`schemas/study_plan.py`/`frontend/index.html`
+等文件上有真实冲突，不是简单的文字冲突。和用户确认后的调和方案：**保留多计划并行作为
+主干，把队友做的置顶/删除功能换装进来**——`pin_plan()`/`delete_plan()` 和
+`study_plans.pinned_at` 列原样保留（含队友写的旧库迁移测试 `test_plan_migration.py`），
+`list_active_plans()` 按"置顶优先、再按创建时间"排序（SQL 改成队友那版更高效的单条
+`LEFT JOIN + GROUP BY`）；去掉了 `activate_plan()` 和 `/plans/{id}/activate` 端点——多计划
+并行下没有"切换唯一 active 计划"这回事，删除计划也不用"挑一条顶上"（其余计划本来就各自
+独立生效）。前端 `index.html` 的计划列表从单纯的"点击切换对话"升级成队友设计的卡片
+（悬停/聚焦显示置顶⟨pin⟩和删除⟨delete⟩图标，`planBusy`/`stepBusy` 忙碌态互斥，删除前
+`confirm()` 二次确认），点击卡片本身的语义从"切换到这条计划"改成"切换正在对话的计划"
+（因为不再有单一"当前计划"）。队友 PR 里顺手修的 DeepSeek `thinking` 模式和强制 tool_choice
+不兼容的问题（`agents/learning.py`/`agents/llm_factory.py` 加 `extra_body={"thinking":
+{"type": "disabled"}}`）和本次改动无关，直接保留。补了几个测试替换队友被删掉的
+`activate_plan` 相关用例，全量 **126/126 通过**。另起一个临时数据库 + 8001 端口跑了一遍
+真实端到端：生成两条计划 → 置顶一条（排到列表最前）→ 删除另一条（`/today` 确认只剩置顶
+那条）→ 确认 `/activate` 端点已经 404（路由已删除）。前端的卡片交互（悬停显示置顶/删除
+图标、删除二次确认）没有可用的浏览器预览环境验证，建议用户下次打开页面时测一下。
 
 **2026-11-23（续）：多计划并行 + 融合学习画像 Agent + 三页侧栏 UI 统一**（仍在分支
 `feat/apify-vulnv-youtube-sources`，未提交）。先把本地未提交的改动和最新 `origin/main`

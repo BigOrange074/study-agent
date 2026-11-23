@@ -1,5 +1,7 @@
 # Learning Planning Assistant 架构设计
 
+工作台计划管理（2026-11-23，多计划并行版）：学习工作台支持多条计划同时生效（`study_plans.status='active'` 不设数量上限），不是"同一时间只有一条"。侧栏通过 `GET /api/study-plan/plans` 列出所有生效计划，先按置顶时间、再按创建 ID 倒序排列；`GET /api/study-plan/today` 跨这些计划合并"今日安排"。`POST /api/study-plan/plans/{id}/pin` 只改 `pinned_at`，只影响排序；`DELETE /api/study-plan/plans/{id}` 通过外键级联清理该计划步骤、笔记、消息，真正永久删除——没有"切换唯一 active 计划"这个概念，所以没有 `/activate` 端点，删除一条计划也不需要"挑一条顶上"，其余计划不受影响。旧数据库启动时补充 `pinned_at` 列，不清空数据。前端删除需用户确认；辅导对话按 `plan_id` 隔离，每条计划各自一份聊天记录。
+
 当前保留原 Planning 与 Onboarding 模块，新增独立材料练习模块 `/learning`。材料提取链、练习 Agent 和评估 Agent 通过知识点、题目、评分及建议记录串联；工具顺序固定，不宣称自主规划。完整业务架构见 [材料练习整体实现](LEARNING_FEATURE_IMPLEMENTATION.md)。
 
 ## 1. 技术与部署

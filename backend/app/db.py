@@ -37,3 +37,7 @@ def init_database(database_path: Path | None = None) -> None:
         connection.executescript(STUDY_PLAN_SCHEMA)
         connection.executescript(STEP_CHECK_SCHEMA)  # 外键引用 study_plan_steps，必须在其后建
         connection.executescript(ONBOARDING_SCHEMA)
+        # Upgrade existing local databases without dropping plans or history.
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(study_plans)")}
+        if "pinned_at" not in columns:
+            connection.execute("ALTER TABLE study_plans ADD COLUMN pinned_at TEXT")

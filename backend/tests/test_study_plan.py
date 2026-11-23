@@ -160,6 +160,48 @@ class StudyPlanServiceTests(unittest.TestCase):
         self.assertIn("Go 相关问题", [m.text for m in go_messages])
         self.assertNotIn("Go 相关问题", [m.text for m in rust_messages])
 
+    def test_pin_order_survives_reload_without_affecting_concurrent_plans(self):
+        # 多计划并行下置顶只影响 list_active_plans() 的排序，不存在"切换唯一 active 计划"，
+        # 两条计划置顶前后都应该同时出现在列表里。
+        first = self._adopt(goal="旧计划")
+        second = self._adopt(goal="新计划")
+        self.assertEqual([p.id for p in service.list_active_plans()], [second, first])
+        service.pin_plan(first, True)
+        init_database()  # 重启/重新建表不应该清掉 pinned_at
+        self.assertEqual([p.id for p in service.list_active_plans()], [first, second])
+        self.assertTrue(service.list_active_plans()[0].pinned)
+        service.pin_plan(first, True)  # 重复置顶保持原排序，不刷新时间戳
+        service.pin_plan(first, False)
+        self.assertEqual([p.id for p in service.list_active_plans()], [second, first])
+
+    def test_delete_plan_cascades_and_leaves_others_untouched(self):
+        from app.db import get_connection
+
+        first = self._adopt(goal="保留的计划")
+        current = self._adopt(goal="要删除的计划")
+        service.send_tutor_message(current, "删除这份聊天")
+        with get_connection() as connection:
+            connection.execute(
+                "INSERT INTO study_plan_notes (plan_id,text,created_at) VALUES (?,?,?)",
+                (current, "删除笔记", "2026-11-23"),
+            )
+        service.delete_plan(current)
+        self.assertEqual({p.id for p in service.list_active_plans()}, {first})
+        with get_connection() as connection:
+            for table in ("study_plan_steps", "study_plan_notes", "study_plan_messages"):
+                self.assertEqual(connection.execute(
+                    f"SELECT COUNT(*) FROM {table} WHERE plan_id=?", (current,)
+                ).fetchone()[0], 0)
+        service.delete_plan(first)
+        self.assertEqual(service.list_active_plans(), [])
+
+    def test_unknown_plan_operations_raise_and_leave_existing_plan_intact(self):
+        plan_id = self._adopt()
+        for operation in (lambda: service.pin_plan(99999, True), lambda: service.delete_plan(99999)):
+            with self.assertRaises(StudyPlanError):
+                operation()
+            self.assertEqual([p.id for p in service.list_active_plans()], [plan_id])
+
     def test_complete_step_updates_progress_and_week_focus(self):
         self._adopt()
         step_id = service.get_active_plan_view().today_tasks[0].id
@@ -247,6 +289,23 @@ class StudyPlanApiTests(unittest.TestCase):
         with TestClient(app) as client:
             response = client.post("/api/study-plan/steps/99999/complete")
             self.assertEqual(response.status_code, 404)
+
+    def test_plan_management_endpoints(self):
+        with TestClient(app) as client:
+            ids = [service.adopt_plan(goal, LearningPlan(
+                goal=goal, summary=goal, selected_options=[], steps=[_step(1)]
+            ), {}) for goal in ("first", "second")]
+            self.assertEqual(len(client.get("/api/study-plan/plans").json()), 2)
+            response = client.post(f"/api/study-plan/plans/{ids[0]}/pin", json={"pinned": True})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()[0]["id"], ids[0])  # 置顶的排最前
+            self.assertTrue(response.json()[0]["pinned"])
+            after_delete = client.delete(f"/api/study-plan/plans/{ids[0]}")
+            self.assertEqual([p["id"] for p in after_delete.json()], [ids[1]])
+            self.assertEqual(client.delete(f"/api/study-plan/plans/{ids[1]}").json(), [])
+            for path, method, body in (("pin", "post", {"pinned": True}), ("", "delete", None)):
+                url = "/api/study-plan/plans/99999" + (f"/{path}" if path else "")
+                self.assertEqual(client.request(method, url, json=body).status_code, 404)
 
     def test_tutor_endpoints_404_without_active_plan(self):
         with TestClient(app) as client:

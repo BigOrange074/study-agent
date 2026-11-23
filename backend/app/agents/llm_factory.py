@@ -27,6 +27,8 @@ def get_chat_model(temperature: float = 0.3):
         api_key=settings["api_key"],
         base_url=settings["base_url"],
         temperature=temperature,
+        # Structured output requires a named tool, incompatible with thinking.
+        extra_body={"thinking": {"type": "disabled"}},
         timeout=120.0,
     )
 

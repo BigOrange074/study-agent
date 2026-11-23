@@ -2,10 +2,12 @@
 
 支持多条计划同时生效（status='active'，见 models/study_plan.py）：adopt_plan() 不会
 归档已有的计划，用户可以在「学习规划」里随时再生成一份新的，旧计划不受影响，数量不设
-上限。list_active_plans() 列出所有生效计划的摘要；get_plan_view(plan_id) 读单个计划的
-完整视图；get_today_overview() 跨所有生效计划合并"今日安排"（产品决策：默认合并展示，
-不是只看某一个计划）。get_active_plan_view() 保留作为不传 plan_id 时的兼容包装（取"最近
-创建的一条"），只给老代码/老测试用，新代码一律传 plan_id。
+上限。list_active_plans() 列出所有生效计划的摘要（支持置顶排序、删除，见下方
+pin_plan()/delete_plan()）；get_plan_view(plan_id) 读单个计划的完整视图；
+get_today_overview() 跨所有生效计划合并"今日安排"（产品决策：默认合并展示，不是只看
+某一个计划——这意味着没有"切换唯一 active 计划"这个操作，置顶只影响列表排序）。
+get_active_plan_view() 保留作为不传 plan_id 时的兼容包装（取"最近创建的一条"），只给
+老代码/老测试用，新代码一律传 plan_id。
 """
 import json
 import sqlite3
@@ -127,6 +129,26 @@ def _row_to_step(row: sqlite3.Row) -> PersistedStep:
     )
 
 
+def pin_plan(plan_id: int, pinned: bool) -> None:
+    """置顶只影响 list_active_plans() 的排序，不改变"是否生效"——多计划并行下每条摘要
+    本身就是一条当前生效的计划，没有"切换唯一 active 计划"这个操作。"""
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = _require_plan_row(connection, plan_id)
+        # 重复置顶保持原排序，不把时间戳刷新到现在。
+        timestamp = (row["pinned_at"] or _now()) if pinned else None
+        connection.execute("UPDATE study_plans SET pinned_at = ? WHERE id = ?", (timestamp, plan_id))
+
+
+def delete_plan(plan_id: int) -> None:
+    """永久删除这条计划（外键级联删除它的步骤/笔记/聊天记录）。多计划并行下不需要
+    "挑一条顶上成为新 active"——其余计划本来就各自独立生效，不受影响。"""
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        _require_plan_row(connection, plan_id)
+        connection.execute("DELETE FROM study_plans WHERE id = ?", (plan_id,))
+
+
 def _active_plan_row(connection) -> sqlite3.Row | None:
     """兼容包装专用：取"最近创建的一条 active 计划"。多计划场景下新代码应该用
     list_active_plans() / get_plan_view(plan_id)，不要依赖"唯一一条"的假设。"""
@@ -190,6 +212,7 @@ def get_plan_view(plan_id: int) -> ActivePlanView:
     total = len(steps)
     return ActivePlanView(
         id=plan_id, goal=plan_row["goal"], summary=plan_row["summary"], created_at=plan_row["created_at"],
+        pinned=plan_row["pinned_at"] is not None,
         steps=steps, today_tasks=today_tasks, notes=notes, week_focus=_week_focus(completed, today),
         completed_count=len(completed), total_count=total,
         overall_percent=round(len(completed) / total * 100) if total else 0,
@@ -208,29 +231,28 @@ def get_active_plan_view() -> ActivePlanView | None:
 
 
 def list_active_plans() -> list[PlanSummary]:
-    """所有生效计划的摘要，供侧栏计划列表/切换器使用。数量不设上限：用户要不要再生成
-    新计划、要不要手动归档旧计划，完全由自己决定（本轮不提供手动归档接口）。"""
+    """所有生效计划的摘要，供侧栏计划列表使用。数量不设上限：用户要不要再生成新计划、
+    要不要删掉旧计划，完全由自己决定。置顶的排最前（按置顶时间倒序），其余按创建时间
+    倒序，和 PlanSummary.pinned 字段配合渲染。"""
     with get_connection() as connection:
-        plan_rows = connection.execute(
-            "SELECT * FROM study_plans WHERE status = 'active' ORDER BY id DESC"
-        ).fetchall()
-        summaries = []
-        for plan_row in plan_rows:
-            counts = connection.execute(
-                "SELECT COUNT(*) AS total, SUM(status = 'done') AS completed "
-                "FROM study_plan_steps WHERE plan_id = ?",
-                (plan_row["id"],),
-            ).fetchone()
-            total = counts["total"] or 0
-            completed = counts["completed"] or 0
-            summaries.append(
-                PlanSummary(
-                    id=plan_row["id"], goal=plan_row["goal"], summary=plan_row["summary"],
-                    created_at=plan_row["created_at"], completed_count=completed, total_count=total,
-                    overall_percent=round(completed / total * 100) if total else 0,
-                )
-            )
-        return summaries
+        rows = connection.execute("""
+            SELECT p.id, p.goal, p.summary, p.created_at, p.pinned_at,
+                   COUNT(s.id) AS total_count,
+                   SUM(CASE WHEN s.status = 'done' THEN 1 ELSE 0 END) AS completed_count
+            FROM study_plans p LEFT JOIN study_plan_steps s ON s.plan_id = p.id
+            WHERE p.status = 'active'
+            GROUP BY p.id
+            ORDER BY p.pinned_at IS NOT NULL DESC, p.pinned_at DESC, p.id DESC
+        """).fetchall()
+    return [
+        PlanSummary(
+            id=r["id"], goal=r["goal"], summary=r["summary"], created_at=r["created_at"],
+            pinned=r["pinned_at"] is not None, completed_count=r["completed_count"] or 0,
+            total_count=r["total_count"] or 0,
+            overall_percent=round(r["completed_count"] / r["total_count"] * 100) if r["total_count"] else 0,
+        )
+        for r in rows
+    ]
 
 
 def get_today_overview() -> list[TodayStepItem]:
