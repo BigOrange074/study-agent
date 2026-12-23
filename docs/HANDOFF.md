@@ -1,5 +1,13 @@
 # 开发交接文档（HANDOFF）
 
+2026-12-23：新增不依赖付费接口的本机小红书抓取渠道 `local_xhs`。使用 Playwright 控制本机
+Chrome，独立 `backend/data/xhs-browser-profile` 保存登录态；网页自身的搜索/详情 JSON 响应
+为主、DOM 为兜底，抓取少量公开笔记的标题、作者、正文、标签和互动数。接入既有
+`EXTERNAL_RETRIEVAL_PROVIDER` 分发和 `resources` 缓存，正文会进入 RecommenderAgent 推荐摘要，
+相同关键词二次规划不重复访问平台。新增手动登录/独立搜索 CLI、配置模板、使用文档和 6 项测试；
+不处理验证码、不做安全验证绕过。当前受执行环境限制，本轮完成了 Chrome 依赖安装、解析/分发
+测试和浏览器启动错误处理，真实小红书登录及线上抓取需要用户在普通本机终端执行登录命令验证。
+
 2026-11-23：工作台侧栏增加历史计划列表，卡片右上角悬停/键盘聚焦显示置顶和删除图标；触屏常显。新增 GET `/api/study-plan/plans`、POST `/plans/{id}/pin`、DELETE `/plans/{id}`。删除经前端确认，外键级联删除本计划步骤、笔记及聊天。启动时兼容升级旧数据库，新增 `study_plans.pinned_at`，保留已有记录。**本分支（`feat/apify-vulnv-youtube-sources`）合并这条改动时做了调整**：原实现是"同一时间只有一条 active 计划 + 可切换/历史浏览"，带 `POST /plans/{id}/activate`；本分支已经把工作台改成多计划并行（所有生效计划同时展示，见下方"多计划并行"一条），和"切换唯一 active 计划"的设计冲突，所以合并时去掉了 `activate_plan()`/`/activate` 端点，置顶只改变列表排序，不再有"当前计划"这个单数概念——详见下方合并记录一条。
 
 2026-11-23：分支 `codex/enable-deepseek-youtube` 按用户要求开启本地真实调用：git-ignored 的 `backend/.env` 设置 `LLM_PROVIDER=deepseek`、`EXTERNAL_RETRIEVAL_PROVIDER=youtube`，保留已有密钥。材料练习及共享 LangChain 模型工厂显式关闭 thinking，以兼容强制 tool_choice，修复此前 DeepSeek 400。自编 Python 短文本验证两个 DeepSeek 结构化入口成功；临时数据库验证 YouTube 实时返回 5 条视频，未发送用户材料。YouTube 5 项测试通过；无提交或推送。
@@ -8,7 +16,7 @@
 
 2026-11-22：分支 feat/learning-history-tools 增加 get_learning_history，只读当前知识点最近五次已评分记录，两个 Agent 共享；轮次保存历史快照及 graded_at，旧记录明确使用创建时间近似。材料练习12项通过，真实两轮30.95秒；全量89项有5项原工作台日期断言失败（本地日期与UTC差异）。未提交推送。详见整体实现文档“知识点历史记忆工具”。
 
-最后更新：2026-11-23（多计划并行 + 融合学习画像 Agent + 三页侧栏 UI 统一，详见下方最新一条）
+最后更新：2026-12-23（新增本机 Chrome 小红书抓取渠道，详见上方最新一条）
 
 ## 当前状态与开发日志
 
@@ -399,6 +407,7 @@ uv run --project backend python -m uvicorn app.main:app --app-dir backend --relo
 
 | 日期 | 内容 |
 |---|---|
+| 2026-12-23 | 新增 `local_xhs` 免费本地抓取渠道：Playwright + 独立 Chrome profile，捕获网页搜索/详情响应并以 DOM 兜底，抓取笔记正文接入现有资源缓存和规划推荐；新增首次登录与搜索 CLI、环境配置、文档、解析/分发测试。未修改本地真实密钥，未提交或推送。 |
 | 2026-11-20 | 第一版：在本地独立搭了 `src/agent_planning` 框架（Planner/Executor/Critic + Blackboard + Mock/Claude）。生成 SSH 密钥并配好 GitHub。 |
 | 2026-11-20 | 发现远程已有组员的 FastAPI + SQLite + 前端架构。**放弃本地那套结构**，把代码按层迁入 `backend/app/{agents,services,schemas,api}`；LLM core 换成 DeepSeek（去掉了 Claude 实现，以后可在 `llm.py` 里加回来）；config 改为自动加载 `backend/.env`；新增 `POST /api/planning/run` 和 8 个测试；更新 README、ARCHITECTURE；新增 CONTRIBUTING、CLAUDE.md、server-setup 和本文档。 |
 | 2026-11-20 | 把 uv 可执行文件、uv 管理的 Python 3.12.16、uv 缓存，从用户级目录（`~/Library/Python/3.9/bin`、`~/.local/share/uv`、`~/.cache/uv`）搬进项目内的 `.toolchain/`（整个被 `.gitignore` 忽略），卸载了之前 `pip --user` 装进系统 3.9 用户环境的 uv 包，系统自带的 3.9 恢复原状。新增 `.toolchain/env.sh`，每个新 shell 用 `source .toolchain/env.sh` 代替原来的 PATH 导出。重新 `uv sync` 并跑了 11 个测试，全部通过。 |

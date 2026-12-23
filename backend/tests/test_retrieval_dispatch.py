@@ -31,6 +31,16 @@ class RetrievalDispatchTests(unittest.TestCase):
         self.assertEqual(mock_cached.call_args.args[0], "xiaohongshu")
         self.assertEqual(results[0].resource_id, "xhs-1")
 
+    def test_local_xhs_provider_delegates_to_resource_cache(self):
+        with patch.dict(os.environ, {"EXTERNAL_RETRIEVAL_PROVIDER": "local_xhs"}):
+            with patch("app.agents.onboarding.resource_cache.search_with_cache",
+                       return_value=[_fake_cacheable("xhs-local-1").resource]) as mock_cached:
+                results = search_external_resources("学 Python")
+        mock_cached.assert_called_once()
+        self.assertEqual(mock_cached.call_args.args[0], "xiaohongshu")
+        self.assertEqual(mock_cached.call_args.kwargs["tool_name"], "local_xhs_search")
+        self.assertEqual(results[0].resource_id, "xhs-local-1")
+
     def test_youtube_provider_delegates_to_resource_cache(self):
         with patch.dict(os.environ, {"EXTERNAL_RETRIEVAL_PROVIDER": "youtube"}):
             with patch("app.agents.onboarding.resource_cache.search_with_cache",

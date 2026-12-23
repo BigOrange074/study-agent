@@ -46,7 +46,8 @@ def get_deepseek_settings() -> dict[str, str]:
 
 def get_external_retrieval_providers() -> list[str]:
     """外部资源检索渠道，逗号分隔，可以同时启用多个：mock（默认、免费、测试专用）、
-    apify_xhs（Apify 小红书爬虫，按量计费）、youtube（YouTube Data API，免费配额）。"""
+    local_xhs（本机 Chrome 抓取小红书，不调用付费接口）、apify_xhs（Apify 小红书爬虫，
+    按量计费）、youtube（YouTube Data API，免费配额）。"""
     raw = os.environ.get("EXTERNAL_RETRIEVAL_PROVIDER", "mock").strip().lower()
     providers = [p.strip() for p in raw.split(",") if p.strip()]
     return providers or ["mock"]
@@ -66,6 +67,35 @@ def get_apify_settings() -> dict[str, str]:
         "max_results_per_keyword": os.environ.get("APIFY_MAX_RESULTS_PER_KEYWORD", "5"),
         # 单次 run 的硬性费用上限（美元），由 Apify 在超出时自动停止，而不是我们自己估算。
         "max_total_charge_usd": os.environ.get("APIFY_MAX_TOTAL_CHARGE_USD", "0.2"),
+    }
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def get_local_xhs_settings() -> dict:
+    """本地小红书浏览器抓取配置。
+
+    user_data_dir 必须是单独的自动化 profile，不能指向用户日常使用的 Chrome profile；其中
+    可能包含登录态，因此默认放进已被 gitignore 的 backend/data/。
+    """
+    profile = Path(os.environ.get("XHS_USER_DATA_DIR", "data/xhs-browser-profile"))
+    if not profile.is_absolute():
+        profile = BACKEND_DIR / profile
+    return {
+        "user_data_dir": profile,
+        "browser_channel": os.environ.get("XHS_BROWSER_CHANNEL", "chrome").strip(),
+        "headless": _env_bool("XHS_HEADLESS", True),
+        "max_results": max(1, min(10, int(os.environ.get("XHS_MAX_RESULTS", "5")))),
+        "timeout_ms": max(5000, int(os.environ.get("XHS_TIMEOUT_MS", "30000"))),
+        "delay_ms": max(500, int(os.environ.get("XHS_PAGE_DELAY_MS", "1500"))),
+        "scrolls": max(0, min(5, int(os.environ.get("XHS_SEARCH_SCROLLS", "1")))),
+        "request_interval_seconds": max(0.5, float(os.environ.get("XHS_REQUEST_INTERVAL_SECONDS", "1.5"))),
+        "max_content_chars": max(500, min(10000, int(os.environ.get("XHS_MAX_CONTENT_CHARS", "4000")))),
     }
 
 

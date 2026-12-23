@@ -139,8 +139,9 @@ GoalPlannerAgent：结合目标、用户上下文、选中的资源，产出 Lea
 - **链接/来源/标题等事实字段永远来自检索结果本身**，大模型只负责在候选资源之上写
   `key_points`/`reason`，不允许它改写或编造这些字段（`RecommenderAgent._merge`）。
 - `search_user_context` 仍是模拟实现，预留了真实接入点。`search_external_resources` 默认也
-  是模拟实现，但已经接入两个真实渠道：`EXTERNAL_RETRIEVAL_PROVIDER` 设为 `apify_xhs`、
-  `youtube` 或两者逗号分隔同时启用（`apify_xhs,youtube`），分别调用 Apify 小红书爬虫和
+  是模拟实现，但已经接入三个真实渠道：`EXTERNAL_RETRIEVAL_PROVIDER` 可设为 `local_xhs`、
+  `apify_xhs`、`youtube` 或逗号分隔同时启用；`local_xhs` 使用本机 Chrome 和独立登录 profile
+  抓取小红书笔记正文，不调用付费接口，另外两个渠道分别调用 Apify 小红书爬虫和
   YouTube Data API，**先查本地缓存（resources 表）再决定要不要真的调用外部接口**（省钱/省
   配额），详见 `docs/EXTERNAL_RESOURCES.md`。返回结构（`UserContextSnippet`/`ExternalResource`）
   始终不变，增加新渠道或替换实现时上层代码不用改。

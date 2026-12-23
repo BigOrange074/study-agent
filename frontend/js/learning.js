@@ -2,6 +2,8 @@ const $ = (id) => document.getElementById(id);
 let resourceId, quiz;
 let materials = [];
 let working = false;
+let practiceView = "quiz";
+let questionIndex = 0;
 const draftKey = (id) => `learning-draft-${id}`;
 function hasOpenQuiz() {
   return quiz?.status === "answering";
@@ -42,7 +44,7 @@ async function busy(action, message = "正在加载…") {
   $("status").textContent = message;
   try {
     await action();
-    $("status").textContent = "已完成并保存。";
+    $("status").textContent = "";
   } catch (e) {
     $("status").className = "error";
     $("status").textContent = e.message;
@@ -50,8 +52,7 @@ async function busy(action, message = "正在加载…") {
     working = false;
     $("workspace").setAttribute("aria-busy", "false");
     document.querySelectorAll("button").forEach((b) => (b.disabled = false));
-    if (quiz?.status === "graded")
-      $("quiz").querySelector("button").disabled = true;
+    syncPracticeView();
   }
 }
 async function refresh() {
@@ -119,10 +120,12 @@ async function showKnowledge() {
     }),
   );
   points.forEach((p) => {
-    const a = el("article", "");
+    const a = el("details", "");
     a.className = "knowledge-item";
+    const title = el("summary", p.name);
+    if (p.practice_guidance) title.append(el("span", "练习重点"));
     a.append(
-      el("h3", p.name),
+      title,
       el("p", p.explanation),
       el("p", `Agent 引用：${p.evidence}`),
       el(
@@ -139,9 +142,11 @@ async function showKnowledge() {
     details.append(a);
   });
   $("knowledge").append(details);
+  $("stats").hidden = false;
+  $("knowledge-empty").hidden = true;
 }
 async function choose(id, title) {
-  document.querySelector(".shell").classList.remove("library-open");
+  document.querySelector(".practice-grid").classList.remove("library-open");
   $("library-toggle").setAttribute("aria-expanded", "false");
   resourceId = id;
   quiz = null;
@@ -156,22 +161,21 @@ async function choose(id, title) {
   $("quiz").hidden = true;
   $("report").replaceChildren();
   $("trace-box").hidden = true;
+  $("stats").hidden = true;
+  $("knowledge").replaceChildren();
+  syncPracticeView();
   await showKnowledge();
 }
 function renderQuiz() {
-  $("overview").hidden = true;
+  practiceView = quiz.status === "graded" ? "report" : "quiz";
   $("heading").title = $("heading").textContent;
-  $("subtitle").textContent =
-    quiz.status === "graded"
-      ? "回看本轮反馈，再决定下一步练习。"
-      : "专注完成这一轮，答案会自动保存在此浏览器。";
+  $("subtitle").textContent = quiz.status === "graded" ? "" : "本轮答案自动保存";
   $("overview").hidden = true;
   $("empty").hidden = true;
   $("knowledge-panel").hidden = false;
-  $("controls").hidden = quiz.status === "answering";
-  $("quiz").hidden = quiz.status === "graded";
-  $("report").hidden = quiz.status !== "graded";
+  $("draft-note").textContent = "答案自动保存在此浏览器";
   const draft = JSON.parse(localStorage.getItem(draftKey(quiz.id)) || "{}");
+  questionIndex = Math.max(0, quiz.questions.findIndex(q => !draft[q.id]?.trim()));
   $("questions").replaceChildren();
   $("report").replaceChildren();
   $("trace-box").hidden = true;
@@ -216,17 +220,55 @@ function renderQuiz() {
     }
     $("questions").append(f);
   });
-  $("quiz").querySelector("button").disabled = quiz.status === "graded";
   updateProgress();
   if (quiz.status === "graded") renderReport();
+  syncPracticeView();
 }
 function updateProgress() {
   if (!quiz) return;
-  const count = [...new FormData($("quiz")).values()].filter((v) =>
-    String(v).trim(),
-  ).length;
+  const count = quiz.status === "graded" ? Object.keys(quiz.answers || {}).length
+    : [...new FormData($("quiz")).values()].filter(value => String(value).trim()).length;
   $("progress").textContent = `已答 ${count} / ${quiz.questions.length} 题`;
+  $("answer-progress").max = quiz.questions.length;
+  $("answer-progress").value = count;
+  $("submit-quiz").disabled = working || count !== quiz.questions.length;
 }
+function showQuestion(index) {
+  questionIndex = index;
+  [...$("questions").children].forEach((question, i) => {
+    question.hidden = i !== index;
+  });
+  $("question-position").textContent = `第 ${index + 1} / ${quiz.questions.length} 题`;
+  $("previous-question").disabled = working || index === 0;
+  $("next-question").disabled = working || index === quiz.questions.length - 1;
+}
+function syncPracticeView() {
+  const graded = quiz?.status === "graded";
+  $("practice-tabs").hidden = !quiz;
+  $("quiz").hidden = !quiz || practiceView !== "quiz";
+  $("report").hidden = !graded || practiceView !== "report";
+  $("trace-box").hidden = !graded;
+  $("controls").hidden = !resourceId || hasOpenQuiz();
+  $("submit-bar").hidden = graded;
+  $("quiz-tab").setAttribute("aria-pressed", String(practiceView === "quiz"));
+  $("report-tab").setAttribute("aria-pressed", String(practiceView === "report"));
+  $("report-tab").disabled = working || !graded;
+  if (quiz) {
+    $("question-navigation").hidden = quiz.questions.length < 2;
+    showQuestion(questionIndex);
+    updateProgress();
+  }
+}
+$("previous-question").onclick = () => showQuestion(questionIndex - 1);
+$("next-question").onclick = () => showQuestion(questionIndex + 1);
+$("quiz-tab").onclick = () => {
+  practiceView = "quiz";
+  syncPracticeView();
+};
+$("report-tab").onclick = () => {
+  practiceView = "report";
+  syncPracticeView();
+};
 function renderReport(onlyWrong = false) {
   const report = $("report");
   report.replaceChildren();
@@ -299,7 +341,8 @@ function renderReport(onlyWrong = false) {
   const next = el("div", "");
   next.className = "next-step";
   next.append(el("h3", "下一步怎么练"), el("p", quiz.report.advice));
-  const button = el("button", "继续练习 →");
+  const button = el("button", "继续练习");
+  button.className = "ui-btn";
   button.type = "button";
   button.onclick = () => $("generate").click();
   next.append(button);
@@ -350,6 +393,7 @@ $("generate").onclick = () =>
   }, "正在生成本轮题目，请稍候…");
 $("quiz").onsubmit = (e) => {
   e.preventDefault();
+  if (!hasOpenQuiz()) return;
   const answers = Object.fromEntries(new FormData(e.target));
   busy(async () => {
     quiz = await api(`/quizzes/${quiz.id}/submit`, { answers });
@@ -379,6 +423,6 @@ await busy(async () => {
 });
 
 $("library-toggle").onclick = () => {
-  const open = document.querySelector(".shell").classList.toggle("library-open");
+  const open = document.querySelector(".practice-grid").classList.toggle("library-open");
   $("library-toggle").setAttribute("aria-expanded", String(open));
 };

@@ -5,3 +5,7 @@ __pycache__/
 .env
 backend/data/
 .DS_Store
+*.pem
+generated_images/
+COMP5584_project_guidelines.pdf
+COMP5584_slides_group12.pptx

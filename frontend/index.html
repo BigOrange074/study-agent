@@ -6,400 +6,78 @@
 <title>AI 学习助手 · 学习工作台</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/css/sidebar.css">
-<style>
-:root {
-  --bg: #f6f7fb;
-  --surface: #ffffff;
-  --panel: #fafbfe;
-  --line: #e7eaf2;
-  --line-2: #d6ddeb;
-  --ink: #1d2433;
-  --ink-2: #4a5468;
-  --muted: #858da1;
-  --faint: #a8afc0;
-  --accent: #477df5;
-  --accent-2: #3268df;
-  --accent-soft: #eaf0ff;
-  --ok: #2f9c6d;
-  --ok-soft: #e6f5ee;
-  --warn: #a5701a;
-  --warn-soft: #fdf3dd;
-  --err: #b5452f;
-  --err-soft: #fdecea;
-  --radius: 12px;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
-}
-* { box-sizing: border-box; }
-html, body { height: 100%; }
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
-  background: var(--bg);
-  color: var(--ink);
-  -webkit-font-smoothing: antialiased;
-}
-button, textarea, input { font-family: inherit; }
-button { cursor: pointer; }
-a { color: inherit; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+<link rel="stylesheet" href="/static/css/assistant.css">
+<link rel="stylesheet" href="/static/css/workbench.css">
 
-.app {
-  display: flex; height: 100vh; max-width: 1440px; margin: 0 auto;
-  background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 10px 50px rgba(30,45,90,.06);
-}
-
-/* ---------------- 左侧 ----------------
-   品牌头 + 导航（.brand/.logo/.nav/.side-foot 等）统一放进三页共用的
-   /static/css/sidebar.css；这里只管这个页面自己的宽度和计划相关的卡片。 */
-.sidebar { width: 236px; flex-shrink: 0; }
-
-.plan-list { margin: 4px 10px 0; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; min-height: 0; padding-bottom: 8px; }
-.plan-card {
-  position: relative; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
-  transition: border-color .12s;
-}
-.plan-card:hover { border-color: #c3d2f7; }
-.plan-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: #fcfdff; }
-.cp-open { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; text-align: left; font: inherit; color: inherit; }
-.plan-card .cp-label { font-size: 10.5px; color: var(--muted); margin-bottom: 3px; padding-right: 62px; min-height: 20px; }
-.plan-card .cp-goal { font-size: 12.5px; font-weight: 600; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.plan-card .cp-pct { margin-top: 8px; display: flex; align-items: baseline; gap: 6px; }
-.plan-card .cp-pct b { font-family: var(--mono); font-size: 15px; color: var(--accent); }
-.plan-card .cp-pct span { font-size: 10.5px; color: var(--muted); }
-.plan-card .track { margin-top: 6px; height: 4px; border-radius: 2px; background: #eceff7; overflow: hidden; }
-.plan-card .fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width .35s ease; }
-.plan-empty { margin: 4px 10px 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 12.5px; color: var(--muted); }
-/* 置顶/删除：卡片右上角悬停/聚焦显示，触屏常显（没有 hover 能力检测不到，就一直露出） */
-.cp-actions { position: absolute; right: 8px; top: 7px; display: flex; gap: 3px; opacity: 0; pointer-events: none; transition: opacity .15s; }
-.plan-card:hover .cp-actions, .plan-card:focus-within .cp-actions { opacity: 1; pointer-events: auto; }
-.cp-action { display: grid; place-items: center; width: 27px; height: 27px; padding: 5px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
-.cp-action svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.cp-action:hover, .cp-action[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
-.cp-action.delete:hover { background: var(--err-soft); color: var(--err); }
-.cp-action:disabled, .cp-open:disabled { cursor: wait; }
-.cp-action:disabled { opacity: .45; }
-.plan-error { margin: 4px 12px; font-size: 11px; color: var(--err); line-height: 1.6; }
-@media (hover: none) { .cp-actions { opacity: 1; pointer-events: auto; } }
-
-.profile-entry {
-  margin: 10px 10px 0; padding: 9px 12px; border: 1px dashed var(--line-2); border-radius: 10px;
-  background: #fff; font-size: 12px; color: var(--ink-2); text-align: left; width: calc(100% - 20px);
-  display: flex; align-items: center; gap: 7px; transition: border-color .12s, color .12s;
-}
-.profile-entry:hover { border-color: #c3d2f7; color: var(--accent); }
-
-/* ---------------- 中间对话 ---------------- */
-.chat-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.pane-head { height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--line); }
-.pane-title { font-size: 14px; font-weight: 620; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pane-sub { font-size: 11.5px; color: var(--muted); padding-left: 12px; border-left: 1px solid var(--line); white-space: nowrap; }
-.head-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.chip { font-size: 11px; color: var(--accent); background: var(--accent-soft); border-radius: 20px; padding: 3px 10px; white-space: nowrap; }
-.chip.running { color: var(--warn); background: var(--warn-soft); }
-.detail-toggle { display: none; border: 1px solid var(--line); background: #fff; color: var(--ink-2); font-size: 11.5px; border-radius: 8px; padding: 5px 10px; white-space: nowrap; }
-.detail-toggle.ready { border-color: #c3d2f7; background: var(--accent-soft); color: var(--accent); }
-
-.chat { flex: 1; overflow-y: auto; padding: 28px 32px 12px; scroll-behavior: smooth; }
-.chat-inner { max-width: 760px; margin: 0 auto; }
-.msg { display: flex; gap: 11px; margin-bottom: 22px; align-items: flex-start; animation: rise .2s ease-out; }
-@keyframes rise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-.msg.me { flex-direction: row-reverse; }
-.who { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--accent-soft); color: var(--accent); }
-.me .who { background: var(--accent); color: #fff; }
-.body { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
-.me .body { align-items: flex-end; }
-.name { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
-.bubble { font-size: 13.5px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; background: #f4f6fb; border-radius: 12px; padding: 10px 14px; max-width: 620px; }
-.me .bubble { background: var(--accent); color: #fff; border-top-right-radius: 4px; }
-.ai .bubble { border-top-left-radius: 4px; }
-.bubble.err { background: var(--err-soft); color: var(--err); }
-.bubble.note { background: var(--ok-soft); color: #1c6b4a; font-size: 12.5px; }
-
-.welcome { max-width: 480px; margin: 10vh auto 0; text-align: center; }
-.welcome .mark { width: 52px; height: 52px; margin: 0 auto; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(135deg, #4f86ff, #2f5fd6); color: #fff; font-size: 24px; box-shadow: 0 8px 24px rgba(63,116,240,.25); }
-.welcome h2 { font-size: 19px; font-weight: 650; margin: 16px 0 8px; }
-.welcome p { font-size: 12.5px; color: var(--muted); margin: 0; line-height: 1.8; }
-.welcome .btn { margin-top: 18px; display: inline-block; text-decoration: none; }
-.suggests { margin-top: 20px; display: flex; flex-direction: column; gap: 7px; text-align: left; }
-.suggest { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 9px 12px; font-size: 12.5px; color: var(--ink-2); transition: border-color .12s, color .12s; }
-.suggest:hover { border-color: #c3d2f7; color: var(--accent); }
-
-.empty { margin-top: 36px; text-align: center; padding: 28px 18px; border: 1px dashed var(--line-2); border-radius: 12px; color: var(--muted); font-size: 12px; line-height: 1.9; background: #fff; }
-.empty b { display: block; color: var(--ink-2); font-size: 12.5px; margin-bottom: 6px; }
-
-.input-area { flex-shrink: 0; padding: 12px 32px 14px; border-top: 1px solid var(--line); }
-.input-inner { max-width: 760px; margin: 0 auto; }
-.input-box { display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 14px; border: 1px solid var(--line-2); border-radius: 13px; background: #fff; transition: border-color .12s, box-shadow .12s; }
-.input-box:focus-within { border-color: #b7c9f5; box-shadow: 0 0 0 4px #eff3fe; }
-textarea { flex: 1; border: 0; outline: 0; resize: none; min-height: 30px; max-height: 150px; font-size: 13.5px; line-height: 1.6; padding: 5px 0; background: transparent; color: var(--ink); }
-textarea:focus-visible { outline: none; }
-textarea::placeholder { color: var(--faint); }
-.send { width: 34px; height: 34px; border: 0; border-radius: 10px; flex-shrink: 0; background: var(--accent); color: #fff; font-size: 15px; display: grid; place-items: center; transition: background .12s; }
-.send:hover { background: var(--accent-2); }
-.send:disabled { background: #c6d1ea; cursor: default; }
-.hint { display: flex; justify-content: space-between; gap: 10px; font-size: 10.5px; color: var(--faint); padding: 8px 2px 0; font-family: var(--mono); }
-
-/* ---- 工具调用卡片（和 onboarding.html 共用 agent-stream.js，样式需要各自带一份） ---- */
-.tools { width: 100%; max-width: 600px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; overflow: hidden; }
-.tools-head { display: flex; align-items: center; gap: 9px; padding: 10px 14px; font-size: 12px; color: var(--ink-2); background: #fbfcff; border: 0; width: 100%; text-align: left; }
-.tools.done .tools-head { cursor: pointer; }
-.tools-head .spark { width: 18px; height: 18px; position: relative; flex-shrink: 0; }
-.tools-head .spark::before, .tools-head .spark::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; border-bottom-color: transparent; animation: spin .9s linear infinite; }
-.tools-head .spark::after { inset: 4px; border-color: #9db8f8; border-left-color: transparent; border-top-color: transparent; animation-duration: 1.4s; animation-direction: reverse; }
-.tools.done .spark::before, .tools.done .spark::after, .tools.failed .spark::before, .tools.failed .spark::after { display: none; }
-.tools.done .spark { background: var(--ok); border-radius: 50%; display: grid; place-items: center; }
-.tools.done .spark span::after { content: "✓"; color: #fff; font-size: 11px; font-weight: 700; }
-.tools.failed .spark { background: var(--err); border-radius: 50%; display: grid; place-items: center; }
-.tools.failed .spark span::after { content: "!"; color: #fff; font-size: 11px; font-weight: 700; }
-.tools-title { font-weight: 600; color: var(--ink); }
-.tools-meta { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
-.tools-caret { font-size: 10px; color: var(--faint); transition: transform .15s; }
-.tools.collapsed .tools-caret { transform: rotate(-90deg); }
-.tools-list { padding: 4px 14px 12px; border-top: 1px solid var(--line); }
-.tools.collapsed .tools-list { display: none; }
-.tool { display: flex; gap: 10px; padding: 9px 0 2px; animation: rise .2s ease-out; }
-.tool + .tool { border-top: 1px dashed #edf0f6; }
-.tool-ico { width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; display: grid; place-items: center; font-size: 13px; background: #f1f4fb; position: relative; }
-.tool.run .tool-ico::after { content: ""; position: absolute; inset: -3px; border-radius: 10px; border: 2px solid var(--accent); border-right-color: transparent; border-bottom-color: transparent; animation: spin .8s linear infinite; }
-.tool.ok .tool-ico { background: var(--ok-soft); }
-.tool.err .tool-ico { background: var(--err-soft); }
-.tool-main { min-width: 0; flex: 1; }
-.tool-top { display: flex; gap: 8px; align-items: baseline; }
-.tool-label { font-size: 12.5px; font-weight: 560; }
-.tool-state { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--faint); white-space: nowrap; }
-.tool.run .tool-state { color: var(--accent); }
-.tool.ok .tool-state { color: var(--ok); }
-.tool.err .tool-state { color: var(--err); }
-.tool-detail { font-size: 11.5px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tool-detail code { font-family: var(--mono); font-size: 11px; background: #f3f5fa; border-radius: 4px; padding: 0 4px; color: var(--ink-2); }
-.tool-result { font-size: 11.5px; color: var(--ink-2); margin-top: 2px; }
-.tool.err .tool-result { color: var(--err); }
-.shimmer { display: inline-block; background: linear-gradient(90deg, var(--muted) 20%, #c7cfe0 40%, var(--muted) 60%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 1.6s linear infinite; }
-@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-@keyframes spin { to { transform: rotate(360deg) } }
-
-/* ---------------- 右侧工作台 ---------------- */
-.detail { width: 352px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); }
-.detail-head { height: 56px; flex-shrink: 0; display: flex; align-items: center; padding: 0 18px; border-bottom: 1px solid var(--line); gap: 8px; }
-.detail-title { font-size: 13px; font-weight: 620; }
-.detail-date { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
-.detail-close { display: none; border: 0; background: none; font-size: 18px; color: var(--muted); padding: 0 4px; }
-.detail-body { flex: 1; overflow-y: auto; padding: 16px 16px 30px; }
-
-.sec + .sec { margin-top: 24px; }
-.sec-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 11px; }
-.sec-head h4 { margin: 0; font-size: 11.5px; font-weight: 600; color: #5b647c; }
-.sec-head .count { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-left: auto; }
-
-/* 时间线 */
-.slot { display: grid; grid-template-columns: 38px 1fr; gap: 9px; }
-.slot time { font-family: var(--mono); font-size: 10.5px; color: var(--muted); padding-top: 8px; text-align: right; }
-.rail { position: relative; padding-left: 15px; padding-bottom: 10px; }
-.rail::before { content: ""; position: absolute; left: 3px; top: 14px; bottom: -2px; width: 1px; background: var(--line); }
-.slot:last-child .rail::before { display: none; }
-.rail::after { content: ""; position: absolute; left: 0; top: 10px; width: 7px; height: 7px; border-radius: 50%; background: #fff; border: 1.5px solid #c3cbe0; }
-.slot.now .rail::after { border-color: var(--accent); background: var(--accent); }
-.slot.done .rail::after { border-color: var(--ok); background: var(--ok); }
-.slot.overdue .rail::after { border-color: var(--warn); background: var(--warn); }
-
-.task { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; transition: border-color .12s, background .12s; }
-.task:hover { border-color: #c6d4f8; }
-.task-top { display: flex; align-items: flex-start; gap: 7px; }
-.task-name { font-size: 12.5px; line-height: 1.5; flex: 1; cursor: pointer; }
-.task-meta { font-size: 10.5px; color: var(--muted); margin-top: 3px; padding-left: 19px; }
-.tick { width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px; border-radius: 4px; border: 1.5px solid #c3cbe0; display: grid; place-items: center; font-size: 9px; color: transparent; cursor: pointer; background: #fff; }
-.tick:hover { border-color: var(--accent); }
-.slot.done .tick { background: var(--ok); border-color: var(--ok); color: #fff; }
-.slot.done .task-name { color: #9aa2b5; text-decoration: line-through; }
-.slot.done .task { background: #fcfdfe; }
-.slot.now .task { border-color: #cfdcfb; background: #fcfdff; }
-.slot.overdue .task-meta { color: var(--warn); }
-
-.confirm-minutes { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding-left: 19px; }
-.confirm-minutes input { width: 56px; border: 1px solid var(--line-2); border-radius: 6px; padding: 3px 6px; font-size: 11.5px; font-family: var(--mono); }
-.confirm-minutes button { font-size: 11px; border: 0; border-radius: 6px; padding: 4px 9px; }
-.confirm-minutes .ok { background: var(--accent); color: #fff; }
-.confirm-minutes .cancel { background: none; color: var(--muted); }
-
-/* 完成步骤后，要不要做个小检测（参考多邻国：可跳过，不强制） */
-.check-offer { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding-left: 19px; flex-wrap: wrap; }
-.check-offer span { font-size: 11.5px; color: var(--ink-2); }
-.check-offer button { font-size: 11px; border: 0; border-radius: 6px; padding: 4px 10px; }
-.check-offer .ok { background: var(--accent); color: #fff; }
-.check-offer .cancel { background: none; color: var(--muted); }
-
-/* 节点检测：题目卡片（对话里展示，和 onboarding.html 的追问卡片同一种视觉语言） */
-.check-card {
-  width: 100%; max-width: 600px; border: 1px solid var(--line); border-radius: var(--radius);
-  background: #fff; padding: 14px 16px; margin-top: 2px;
-}
-.check-q { padding: 10px 0; }
-.check-q + .check-q { border-top: 1px solid #f0f2f7; }
-.check-q-title { font-size: 13px; font-weight: 560; display: flex; gap: 8px; margin-bottom: 9px; line-height: 1.5; }
-.check-q-n {
-  width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; display: grid; place-items: center;
-  font-family: var(--mono); font-size: 11px; background: var(--accent-soft); color: var(--accent);
-}
-.check-q.answered .check-q-n { background: var(--ok); color: #fff; }
-.check-opts { display: flex; flex-wrap: wrap; gap: 7px; padding-left: 28px; }
-.check-opt {
-  border: 1px solid var(--line-2); background: #fff; color: var(--ink-2);
-  border-radius: 20px; padding: 6px 13px; font-size: 12.5px; transition: all .12s;
-}
-.check-opt:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-.check-opt.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.check-blank-input {
-  margin-left: 28px; border: 1px solid var(--line-2); border-radius: 8px; padding: 6px 10px;
-  font-size: 12.5px; width: 220px; max-width: calc(100% - 28px); outline: 0;
-}
-.check-blank-input:focus { border-color: var(--accent); }
-.check-card.locked button, .check-card.locked input { pointer-events: none; opacity: .7; }
-.check-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.check-actions .note { font-size: 11px; color: var(--muted); }
-.check-actions .spacer { flex: 1; }
-
-.check-grade { display: flex; gap: 9px; padding: 8px 0; align-items: flex-start; }
-.check-grade + .check-grade { border-top: 1px dashed #edf0f6; }
-.check-grade-ico { width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: #fff; margin-top: 1px; }
-.check-grade.ok .check-grade-ico { background: var(--ok); }
-.check-grade.bad .check-grade-ico { background: var(--err); }
-.check-grade-text { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
-.check-summary { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-.check-inserted {
-  margin-top: 10px; padding: 10px 12px; border-radius: 9px; background: var(--warn-soft); color: #7a5213;
-  font-size: 12px; line-height: 1.7;
-}
-.check-inserted b { display: block; color: #5c3d0e; margin-bottom: 2px; }
-
-.sum { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--muted); padding: 9px 2px 0 47px; }
-.sum b { color: var(--ink-2); font-weight: 500; }
-
-/* 总体进度 */
-.overall { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
-.overall b { font-family: var(--mono); font-size: 22px; font-weight: 500; letter-spacing: -.02em; }
-.overall span { font-size: 11px; color: var(--muted); }
-.track { height: 6px; border-radius: 3px; background: #eaedf6; overflow: hidden; }
-.fill { height: 100%; border-radius: 3px; background: var(--accent); transition: width .35s ease; }
-
-/* 图表 */
-.chart { display: flex; align-items: flex-end; gap: 7px; height: 84px; padding-top: 4px; }
-.col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
-.bar { width: 100%; border-radius: 3px 3px 0 0; background: #c9d8fb; min-height: 2px; transition: height .4s ease; }
-.col.now .bar { background: var(--accent); }
-.col.zero .bar { background: #eef1f8; }
-.chart-label { display: flex; gap: 7px; border-top: 1px solid var(--line); padding-top: 5px; margin-top: 2px; }
-.chart-label span { flex: 1; text-align: center; font-family: var(--mono); font-size: 9.5px; color: var(--muted); }
-.chart-label span.now { color: var(--accent); }
-.chart-foot { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); padding-top: 8px; }
-.chart-foot b { font-family: var(--mono); color: var(--ink-2); font-weight: 500; }
-
-/* 笔记 */
-.note { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font-size: 12px; line-height: 1.65; color: var(--ink-2); }
-.note + .note { margin-top: 8px; }
-.note-tag { display: inline-block; font-size: 10px; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 6px; margin-bottom: 5px; }
-
-.btn { border: 0; border-radius: 9px; padding: 9px 16px; font-size: 12.5px; font-weight: 600; background: var(--accent); color: #fff; transition: background .12s; }
-.btn:hover { background: var(--accent-2); }
-.btn.ghost { background: #fff; color: var(--ink-2); border: 1px solid var(--line); font-weight: 500; }
-.btn.ghost:hover { border-color: #c3d2f7; color: var(--accent); background: #fff; }
-
-.backdrop { display: none; position: fixed; inset: 0; background: rgba(24,32,50,.3); z-index: 40; }
-
-/* ---------------- 响应式 ---------------- */
-@media (max-width: 1240px) {
-  .detail {
-    position: fixed; top: 0; right: 0; height: 100vh; width: 380px; max-width: 92vw;
-    z-index: 50; box-shadow: -12px 0 40px rgba(30,40,70,.14);
-    transform: translateX(102%); transition: transform .22s ease;
-  }
-  .detail.open { transform: none; }
-  .detail-close { display: block; }
-  .detail-toggle { display: inline-block; }
-  .backdrop.show { display: block; }
-}
-@media (max-width: 900px) {
-  .sidebar { display: none; }
-  .chat { padding: 18px 14px 6px; }
-  .input-area { padding: 10px 14px 12px; }
-  .pane-head { padding: 0 14px; }
-  .pane-sub { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-}
-</style>
 </head>
 
 <body>
-<div class="app">
-
+<div class="study-shell">
   <aside class="sidebar">
-    <a class="brand" href="/">
-      <div class="logo">✦</div>
-      <div><div class="brand-name">AI 学习助手</div><div class="brand-sub">学习工作台</div></div>
-    </a>
-    <div class="nav-label">导航</div>
-    <nav class="nav">
-      <a href="/" class="active"><span class="ni">⌂</span>学习工作台</a>
-      <a href="/onboarding"><span class="ni">🧭</span>学习规划</a>
-      <a href="/learning"><span class="ni">📝</span>材料练习</a>
+    <a class="brand" href="/"><span class="logo"><svg class="ui-icon" aria-hidden="true"><use href="/static/assets/ui-icons.svg#book"/></svg></span><span class="brand-name">AI 学习助手</span></a>
+    <nav class="nav" aria-label="主导航">
+      <a href="/" aria-current="page"><svg class="ui-icon" aria-hidden="true"><use href="/static/assets/ui-icons.svg#home"/></svg><span>学习工作台</span></a>
+      <a href="/onboarding"><svg class="ui-icon" aria-hidden="true"><use href="/static/assets/ui-icons.svg#calendar"/></svg><span>学习规划</span></a>
+      <a href="/learning"><svg class="ui-icon" aria-hidden="true"><use href="/static/assets/ui-icons.svg#file"/></svg><span>材料练习</span></a>
     </nav>
-    <div class="nav-label">我的计划</div>
-    <div id="planList" class="plan-list"></div>
-    <div class="plan-error" id="planError" role="status" aria-live="polite"></div>
-    <button class="profile-entry" id="profileEntry" type="button">✦ 我的学习画像</button>
-    <div class="sidebar-spacer"></div>
-    <div class="side-foot">
-      <div class="row"><span><span class="dot" id="healthDot"></span>后端</span><b id="healthText">检测中…</b></div>
-      <div class="row"><span>辅导对话和计划进度都存在数据库里</span></div>
-    </div>
+    <div class="side-foot" role="status"><span class="dot" id="healthDot"></span><span id="healthText">检查服务连接…</span></div>
   </aside>
-
-  <section class="chat-pane">
-    <header class="pane-head">
-      <div class="pane-title" id="paneTitle">学习工作台</div>
-      <div class="pane-sub" id="paneSub"></div>
-      <div class="head-right">
-        <div class="chip" id="stageChip" hidden></div>
-        <button class="detail-toggle" id="dToggle" type="button">工作台</button>
+  <main class="study-page">
+    <p class="breadcrumb"><a href="/">AI 学习助手</a> <span aria-hidden="true">›</span> 学习工作台</p>
+    <header class="page-head">
+      <h1>学习工作台</h1>
+      <div class="page-actions">
+        <button class="ui-btn secondary" id="profileEntry" type="button">查看学习画像</button>
+        <a class="ui-btn" href="/onboarding">＋ 新建计划</a>
       </div>
     </header>
-    <main class="chat" id="chat"><div class="chat-inner" id="chatInner"></div></main>
-    <div class="input-area">
-      <div class="input-inner">
-        <div class="input-box">
-          <textarea id="input" rows="1" placeholder="有问题，或者想聊聊学习进展？"></textarea>
-          <button class="send" id="send" title="发送" aria-label="发送">↑</button>
-        </div>
-        <div class="hint"><span>Enter 发送 / Shift+Enter 换行</span><span id="hintRight">DeepSeek 辅导</span></div>
+
+    <section class="workbench-stats" id="workbenchStats" aria-label="学习统计"></section>
+    <div class="workbench-grid">
+      <div class="workbench-column">
+        <section class="ui-panel" aria-labelledby="scheduleHeading">
+          <header class="panel-head"><h2 id="scheduleHeading">今日安排</h2><span class="panel-meta" id="scheduleCount"></span></header>
+          <div id="scheduleTasks"><p class="muted">正在加载…</p></div>
+        </section>
+        <section class="ui-panel" aria-labelledby="plansHeading">
+          <header class="panel-head"><h2 id="plansHeading">我的计划</h2></header>
+          <div id="planList" class="plan-list"></div>
+          <p class="plan-error" id="planError" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+      <div class="workbench-column">
+        <section class="ui-panel tutor-panel" id="tutorPanel" aria-labelledby="tutorHeading">
+          <header class="panel-head"><h2 id="tutorHeading">AI 辅导</h2></header>
+          <div class="tutor-controls">
+            <label for="planSelect">当前计划</label>
+            <select id="planSelect" disabled><option>暂无计划</option></select>
+          </div>
+          <div class="chat" id="chat" role="log" aria-label="辅导对话"><div class="chat-inner" id="chatInner"></div></div>
+          <div class="input-box">
+            <textarea id="input" rows="1" aria-label="辅导问题" placeholder="问问当前学习任务…"></textarea>
+            <button class="send" id="send" type="button" aria-label="发送"><svg class="ui-icon" aria-hidden="true"><use href="/static/assets/ui-icons.svg#send"/></svg></button>
+          </div>
+        </section>
+        <section class="ui-panel" aria-labelledby="notesHeading">
+          <header class="panel-head"><h2 id="notesHeading">学习笔记</h2></header>
+          <div id="notes"></div>
+        </section>
       </div>
     </div>
-  </section>
-
-  <aside class="detail" id="detail" aria-label="学习工作台">
-    <div class="detail-head">
-      <div class="detail-title">学习工作台</div>
-      <div class="detail-date" id="detailDate"></div>
-      <button class="detail-close" id="dClose" aria-label="关闭">×</button>
-    </div>
-    <div class="detail-body" id="detailBody"></div>
-  </aside>
-
+  </main>
 </div>
-<div class="backdrop" id="backdrop"></div>
 
 <script type="module">
 import { escHtml as esc, streamNdjson, createToolsCard } from "/static/js/agent-stream.js";
 
 const $ = id => document.getElementById(id);
 const chatEl = $("chat"), chatInner = $("chatInner"), inputEl = $("input"), sendEl = $("send");
-const detailEl = $("detail"), detailBody = $("detailBody"), chip = $("stageChip");
-
-$("detailDate").textContent = new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "short" });
+const scheduleTasks = $("scheduleTasks"), planSelect = $("planSelect");
+const icon = name => `<svg class="ui-icon" aria-hidden="true"><use href="/static/assets/ui-icons.svg#${name}"/></svg>`;
 
 // 多计划并行：plans 是所有生效计划的摘要，planViews 是每条计划各自的完整视图（今日安排
 // 走单独的合并接口，这里主要用来拼"近 7 天专注时长"和"笔记"的跨计划汇总）。
-// selectedPlanId 决定左侧对话框在跟哪条计划聊——辅导对话按计划隔离，没法合并视角。
+// selectedPlanId 决定辅导区在跟哪条计划聊——辅导对话按计划隔离，没法合并视角。
 let plans = [];          // PlanSummary[]
 let planViews = {};      // plan_id -> ActivePlanView
 let todayItems = [];     // TodayStepItem[]，跨所有生效计划合并、按产品决策默认合并展示
@@ -410,15 +88,15 @@ let planBusy = false;    // 正在置顶/删除某条计划
 let stepBusy = false;    // 正在勾选/取消一个步骤
 
 function syncPlanControls() {
-  $("planList").querySelectorAll("button").forEach(button => { button.disabled = planBusy || stepBusy; });
+  $("planList").querySelectorAll("button").forEach(button => {
+    button.disabled = planBusy || stepBusy || (busy && button.hasAttribute("data-open"));
+  });
+  planSelect.disabled = busy || planBusy || stepBusy || !plans.length;
+  scheduleTasks.querySelectorAll("button").forEach(button => { button.disabled = planBusy || stepBusy; });
   sendEl.disabled = busy || planBusy || !selectedPlanId;
   inputEl.disabled = planBusy || !selectedPlanId;
 }
 
-function fmtMinutes(min) {
-  const h = Math.floor(min / 60), m = min % 60;
-  return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
-}
 function scrollDown() { chatEl.scrollTop = chatEl.scrollHeight; }
 
 /* ================= 消息渲染（和 onboarding.html 同样的结构，共用 CSS 类名） ================= */
@@ -448,7 +126,6 @@ function addToolsCard(title) {
 function renderNoPlanChat() {
   chatInner.innerHTML = `
     <div class="welcome" id="welcome">
-      <div class="mark">✦</div>
       <h2>还没有生效的学习计划</h2>
       <p>先去「学习规划」说一个目标，生成的计划会自动变成这里的工作台——<br>今日安排、进度、专注时长都会随你完成的步骤更新。支持同时推进多份计划。</p>
       <a class="btn" href="/onboarding">去生成一份学习计划 →</a>
@@ -459,9 +136,8 @@ function renderChatWelcome() {
   // 计划已经存在，只是还没聊过——和「还没有计划」是两码事，不能共用同一句文案。
   chatInner.innerHTML = `
     <div class="welcome" id="welcome">
-      <div class="mark">✦</div>
       <h2>计划已经就绪，开始学习吧</h2>
-      <p>卡住了随时在这里问我；完成一步就去右侧工作台勾掉它。</p>
+      <p>卡住了随时在这里问我；完成后可以在「今日安排」更新进度。</p>
       <div class="suggests">
         <button class="suggest" data-q="今天应该先做哪一步？">今天应该先做哪一步？</button>
         <button class="suggest" data-q="这一步要注意什么，给我讲讲。">这一步要注意什么，给我讲讲。</button>
@@ -474,61 +150,29 @@ function renderChatWelcome() {
   }));
 }
 
-function renderDetailEmpty() {
-  detailBody.innerHTML = `<div class="empty"><b>还没有数据</b>生成学习计划后，今日安排、进度、<br>专注时长和笔记都会出现在这里。</div>`;
-}
-
-/* ================= 右侧工作台 ================= */
-function slotClass(step) {
-  if (step.status === "done") return "done";
-  if (step.scheduled_date === today) return "now";
-  if (step.scheduled_date && step.scheduled_date < today) return "overdue";
-  return "";
-}
-
-function scheduleToday() {
-  // todayItems 是跨所有生效计划合并的「今天及之前」步骤（含已完成的，划线展示），
-  // 每条带 plan_goal 标注来自哪个计划。纯函数：不碰 DOM，返回渲染好的 html 和统计数字，
-  // 调用方自己决定塞到哪里，避免"先插入空壳再回填"的两次渲染。
-  const steps = todayItems;
-  const doneMinutes = steps.filter(s => s.status === "done").reduce((n, s) => n + (s.actual_minutes || 0), 0);
-  const doneCount = steps.filter(s => s.status === "done").length;
-  const multiPlan = plans.length > 1;
-  const html = !steps.length
-    ? `<div class="empty" style="margin-top:0"><b>今天还没有安排</b>下一步会在计划排期后出现。</div>`
-    : steps.map(step => `
-    <div class="slot ${slotClass(step)}" data-step="${step.id}">
-      <time>${esc(step.scheduled_date === today ? "今天" : step.scheduled_date.slice(5))}</time>
-      <div class="rail">
-        <div class="task">
-          <div class="task-top">
-            <div class="tick" data-tick="${step.id}" role="checkbox" aria-checked="${step.status === "done"}" tabindex="0">✓</div>
-            <div class="task-name" data-tick="${step.id}">${esc(step.description)}</div>
-          </div>
-          <div class="task-meta">
-            ${multiPlan ? `<span class="note-tag" style="margin-right:5px">${esc(step.plan_goal)}</span>` : ""}
-            ${step.status === "done"
-              ? `已完成 · ${step.actual_minutes ?? step.estimated_minutes ?? "?"} 分钟`
-              : `待开始 · 预计 ${step.estimated_minutes ?? "?"} 分钟${step.resource_title ? ` · 《${esc(step.resource_title)}》` : ""}`}
-          </div>
-          <div class="confirm-slot" data-confirm-slot="${step.id}"></div>
+function renderSchedule() {
+  const doneCount = todayItems.filter(step => step.status === "done").length;
+  $("scheduleCount").textContent = todayItems.length ? `${doneCount} / ${todayItems.length} 已完成` : "";
+  const pending = todayItems.filter(step => step.status !== "done");
+  const finished = todayItems.filter(step => step.status === "done");
+  scheduleTasks.innerHTML = todayItems.length
+    ? [...pending, ...finished].map((step, index) => {
+      const done = step.status === "done";
+      const minutes = done ? step.actual_minutes ?? step.estimated_minutes : step.estimated_minutes;
+      const due = step.scheduled_date && step.scheduled_date !== today ? ` · ${esc(step.scheduled_date.slice(5))}` : "";
+      return `<article class="task-row ${done ? "done" : index === 0 ? "next" : ""}">
+        <button class="task-check" type="button" data-tick="${step.id}" role="checkbox" aria-checked="${done}" aria-label="${esc(step.description)}">${done ? "✓" : ""}</button>
+        <div class="task-copy">
+          <h3>${esc(step.description)} ${done ? '<span class="task-badge">已完成</span>' : ""}</h3>
+          <p>${minutes == null ? "" : `${minutes} 分钟 · `}${esc(step.plan_goal || "")}${due}${step.resource_title ? ` · ${esc(step.resource_title)}` : ""}</p>
         </div>
-      </div>
-    </div>`).join("");
-  return { html, countLabel: `${doneCount} / ${steps.length} 完成`, focusLabel: fmtMinutes(doneMinutes) };
-}
-
-function renderProgress() {
-  // 跨所有生效计划汇总（产品决策：合并视角，不是只看某一条）。
-  const completed = plans.reduce((n, p) => n + p.completed_count, 0);
-  const total = plans.reduce((n, p) => n + p.total_count, 0);
-  const pct = total ? Math.round((completed / total) * 100) : 0;
-  return {
-    html: `
-      <div class="overall"><b>${pct}%</b><span>${completed} / ${total} 步已完成</span></div>
-      <div class="track"><div class="fill" style="width:0%" data-fill></div></div>`,
-    pct,
-  };
+        ${done
+          ? `<button class="ui-btn secondary compact" type="button" data-check="${step.id}">做节点检测</button>`
+          : `<button class="ui-btn ${index ? "secondary " : ""}compact" type="button" data-tick="${step.id}">标记完成</button>`}
+        <div class="confirm-slot" data-confirm-slot="${step.id}"></div>
+      </article>`;
+    }).join("")
+    : '<p class="empty" style="margin:0">今天还没有安排。生成计划后，任务会显示在这里。</p>';
 }
 
 function mergedWeekFocus() {
@@ -542,17 +186,22 @@ function mergedWeekFocus() {
   }));
 }
 
-function renderChart() {
+function renderStats() {
   const week = mergedWeekFocus();
-  const max = Math.max(...week.map(d => d.minutes), 60);
-  const totalWeek = week.reduce((n, d) => n + d.minutes, 0);
-  const bars = week.map(d => `
-    <div class="col ${d.is_today ? "now" : ""} ${d.minutes === 0 ? "zero" : ""}">
-      <div class="bar" style="height:0%" data-bar="${Math.max(3, (d.minutes / max) * 100)}" title="${d.minutes ? d.minutes + " 分钟" : "未开始"}"></div>
-    </div>`).join("");
-  const labels = week.map(d => `<span class="${d.is_today ? "now" : ""}">${esc(d.label)}</span>`).join("");
-  return `<div class="chart">${bars}</div><div class="chart-label">${labels}</div>
-    <div class="chart-foot"><span>本周合计</span><b>${fmtMinutes(totalWeek)}</b></div>`;
+  const maximum = Math.max(...week.map(day => day.minutes), 1);
+  const minutes = week.reduce((sum, day) => sum + day.minutes, 0);
+  const completed = plans.reduce((sum, plan) => sum + plan.completed_count, 0);
+  const total = plans.reduce((sum, plan) => sum + plan.total_count, 0);
+  const pending = todayItems.filter(step => step.status !== "done").length;
+  const chart = week.length ? `<div class="week-chart" aria-label="过去七天的学习时长">
+    ${week.map(day => `<div class="chart-day" title="${day.minutes} 分钟">
+      <div class="chart-column"><span style="height:${Math.max(3, day.minutes / maximum * 100)}%"></span></div>
+      <span>${esc(day.label)}</span>
+    </div>`).join("")}</div>` : "";
+  $("workbenchStats").innerHTML = `
+    <div class="ui-panel metric"><h2>${icon("check")} 今日待办</h2><div class="metric-value">${pending} <small>项</small></div></div>
+    <div class="ui-panel metric"><h2>${icon("chart")} 计划进度</h2><div class="metric-value">${completed} / ${total}</div></div>
+    <div class="ui-panel metric metric-week"><div><h2>${icon("clock")} 近 7 天学习</h2><div class="metric-value">${minutes} <small>分钟</small></div></div>${chart}</div>`;
 }
 
 function mergedNotes() {
@@ -571,43 +220,17 @@ function renderNotes() {
 }
 
 function renderDetail() {
-  if (!plans.length) { renderDetailEmpty(); return; }
-  const schedule = scheduleToday();
-  const progress = renderProgress();
-  const notes = mergedNotes();
-  detailBody.innerHTML = `
-    <section class="sec">
-      <div class="sec-head"><h4>今日安排</h4><span class="count">${schedule.countLabel}</span></div>
-      <div id="timeline">${schedule.html}</div>
-      <div class="sum"><span>今日专注</span><b>${schedule.focusLabel}</b></div>
-    </section>
-    <section class="sec">
-      <div class="sec-head"><h4>总体进度</h4><span class="count">${plans.length} 个计划</span></div>
-      ${progress.html}
-    </section>
-    <section class="sec">
-      <div class="sec-head"><h4>专注时长</h4><span class="count">近 7 天 · 分钟</span></div>
-      ${renderChart()}
-    </section>
-    <section class="sec">
-      <div class="sec-head"><h4>从对话里记下的</h4><span class="count">${notes.length} 条</span></div>
-      <div id="notes">${renderNotes()}</div>
-    </section>`;
-  // 用动画把填充量补上去（和原来的交互保持一致）
-  requestAnimationFrame(() => {
-    const fill = detailBody.querySelector("[data-fill]");
-    if (fill) fill.style.width = progress.pct + "%";
-    detailBody.querySelectorAll("[data-bar]").forEach(bar => { bar.style.height = bar.dataset.bar + "%"; });
-  });
-  bindScheduleEvents();
+  renderStats();
+  renderSchedule();
+  $("notes").innerHTML = renderNotes();
 }
 
-function bindScheduleEvents() {
-  detailBody.querySelectorAll("[data-tick]").forEach(el => {
-    el.addEventListener("click", () => onTickClick(+el.dataset.tick));
-    el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTickClick(+el.dataset.tick); } });
-  });
-}
+scheduleTasks.addEventListener("click", event => {
+  const tick = event.target.closest("[data-tick]");
+  const check = event.target.closest("[data-check]");
+  if (tick) onTickClick(+tick.dataset.tick);
+  if (check) beginCheck(+check.dataset.check);
+});
 
 function onTickClick(stepId) {
   if (planBusy || stepBusy) return;
@@ -619,7 +242,7 @@ function onTickClick(stepId) {
   slot.innerHTML = `
     <div class="confirm-minutes">
       <span>实际用了</span>
-      <input type="number" min="1" max="1000" value="${step.estimated_minutes ?? 30}">
+      <input type="number" aria-label="实际用时（分钟）" min="1" max="1000" value="${step.estimated_minutes ?? 30}">
       <span>分钟</span>
       <button class="ok" type="button">✓ 完成</button>
       <button class="cancel" type="button">取消</button>
@@ -651,13 +274,14 @@ function offerCheck(stepId) {
       <button class="cancel" type="button" data-skip>跳过</button>
     </div>`;
   slot.querySelector("[data-start]").addEventListener("click", () => {
-    slot.innerHTML = `<div class="check-offer"><span>检测在左侧对话里进行…</span></div>`;
+    slot.innerHTML = `<div class="check-offer"><span>检测在 AI 辅导区进行…</span></div>`;
     beginCheck(stepId);
   });
   slot.querySelector("[data-skip]").addEventListener("click", () => { slot.innerHTML = ""; });
 }
 
 async function beginCheck(stepId) {
+  $("tutorPanel").scrollIntoView({ block: "nearest" });
   const tools = addToolsCard("正在为这一步出题");
   let check;
   try {
@@ -804,23 +428,25 @@ const DELETE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h1
 
 function planCardHtml(plan) {
   const selected = plan.id === selectedPlanId;
-  return `
-    <div class="plan-card ${selected ? "selected" : ""}" data-plan="${plan.id}">
-      <button class="cp-open" type="button" data-open="${plan.id}" aria-pressed="${selected}" title="切换到此计划对话">
-        <div class="cp-label">${selected ? "正在对话" : "目标"}${plan.pinned ? `<span class="cp-status">· 已置顶</span>` : ""}</div>
-        <div class="cp-goal">${esc(plan.goal)}</div>
-        <div class="cp-pct"><b>${plan.overall_percent}%</b><span>${plan.completed_count} / ${plan.total_count} 步</span></div>
-        <div class="track"><div class="fill" style="width:${plan.overall_percent}%"></div></div>
-      </button>
-      <div class="cp-actions">
-        <button class="cp-action" type="button" data-pin="${plan.id}" aria-pressed="${plan.pinned}" aria-label="${plan.pinned ? "取消置顶" : "置顶"}" title="${plan.pinned ? "取消置顶" : "置顶"}">${PIN_ICON}</button>
-        <button class="cp-action delete" type="button" data-delete="${plan.id}" aria-label="删除计划" title="删除计划">${DELETE_ICON}</button>
-      </div>
-    </div>`;
+  return `<article class="plan-card ${selected ? "selected" : ""}">
+    <button class="cp-open" type="button" data-open="${plan.id}" aria-pressed="${selected}">
+      ${icon("book")}
+      <span class="cp-main"><strong>${esc(plan.goal)}</strong><small>${esc(plan.summary || "")}</small></span>
+      <span class="cp-progress"><small>${plan.completed_count} / ${plan.total_count} 步 · ${plan.overall_percent}%</small><progress max="100" value="${plan.overall_percent}" aria-label="计划进度"></progress></span>
+    </button>
+    <div class="cp-actions">
+      <button class="cp-action" type="button" data-pin="${plan.id}" aria-pressed="${plan.pinned}" aria-label="${plan.pinned ? "取消置顶" : "置顶"}" title="${plan.pinned ? "取消置顶" : "置顶"}">${PIN_ICON}</button>
+      <button class="cp-action delete" type="button" data-delete="${plan.id}" aria-label="删除计划" title="删除计划">${DELETE_ICON}</button>
+    </div>
+  </article>`;
 }
 
 function renderPlanList() {
   const el = $("planList");
+  planSelect.replaceChildren(...(plans.length
+    ? plans.map(plan => new Option(plan.goal, plan.id))
+    : [new Option("暂无计划", "")]));
+  planSelect.value = selectedPlanId ?? "";
   if (!plans.length) {
     el.innerHTML = `<div class="plan-empty">暂无生效计划，去「学习规划」生成一份</div>`;
     return;
@@ -833,11 +459,9 @@ function renderPlanList() {
 }
 
 async function selectPlan(planId) {
-  if (planId === selectedPlanId) return;
+  if (busy || planBusy || stepBusy || planId === selectedPlanId) return;
   selectedPlanId = planId;
   renderPlanList();
-  const plan = plans.find(p => p.id === planId);
-  $("paneTitle").textContent = plan ? plan.goal : "学习工作台";
   await loadHistory();
 }
 
@@ -873,14 +497,16 @@ async function changePlan(planId, action) {
 
 /* ================= 聊天：加载历史 + 发送 ================= */
 async function loadHistory() {
-  if (!selectedPlanId) return;
+  const planId = selectedPlanId;
+  if (!planId) return;
   try {
-    const messages = await (await fetch(`/api/study-plan/tutor/messages?plan_id=${selectedPlanId}`)).json();
+    const messages = await (await fetch(`/api/study-plan/tutor/messages?plan_id=${planId}`)).json();
+    if (planId !== selectedPlanId) return;
     if (!Array.isArray(messages) || !messages.length) { renderChatWelcome(); return; }
     chatInner.innerHTML = "";
     messages.forEach(m => addText(m.text, m.role === "user" ? "me" : "ai"));
   } catch {
-    renderChatWelcome();
+    if (planId === selectedPlanId) renderChatWelcome();
   }
 }
 
@@ -914,6 +540,7 @@ async function handleSend() {
 
 /* ================= 我的学习画像 ================= */
 async function openProfile() {
+  $("tutorPanel").scrollIntoView({ block: "nearest" });
   const tools = addToolsCard("正在生成学习画像");
   let profile;
   try {
@@ -959,9 +586,6 @@ async function refreshWorkbench() {
   today = Object.values(planViews)[0]?.week_focus.find(d => d.is_today)?.date ?? null;
   renderPlanList();
   renderDetail();
-  const selected = plans.find(p => p.id === selectedPlanId);
-  $("paneTitle").textContent = selected ? selected.goal : "学习工作台";
-  $("dToggle").classList.toggle("ready", !!selected);
   syncPlanControls();
 }
 
@@ -971,13 +595,7 @@ async function init() {
   else renderNoPlanChat();
 }
 
-function isDrawer() { return window.matchMedia("(max-width: 1240px)").matches; }
-function openDrawer() { detailEl.classList.add("open"); $("backdrop").classList.add("show"); }
-function closeDrawer() { detailEl.classList.remove("open"); $("backdrop").classList.remove("show"); }
-$("dToggle").addEventListener("click", openDrawer);
-$("dClose").addEventListener("click", closeDrawer);
-$("backdrop").addEventListener("click", closeDrawer);
-window.addEventListener("resize", () => { if (!isDrawer()) closeDrawer(); });
+planSelect.addEventListener("change", () => selectPlan(+planSelect.value));
 
 $("profileEntry").addEventListener("click", openProfile);
 sendEl.addEventListener("click", handleSend);

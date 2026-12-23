@@ -5,121 +5,96 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>材料练习 · 学习助手</title>
     <link rel="stylesheet" href="/static/css/sidebar.css" />
-    <link rel="stylesheet" href="/static/css/learning.css?v=material-cards" />
+    <link rel="stylesheet" href="/static/css/learning.css" />
   </head>
   <body>
-    <a class="skip" href="#workspace">跳到练习内容</a>
-    <button id="library-toggle" class="library-toggle" aria-expanded="false" aria-controls="material-library">选择 / 管理材料</button>
-    <div class="shell">
-      <aside id="material-library" class="library sidebar" aria-label="材料库 / 导航">
-        <a class="brand" href="/">
-          <div class="logo">✦</div>
-          <div><div class="brand-name">AI 学习助手</div><div class="brand-sub">材料练习</div></div>
-        </a>
-        <div class="nav-label">导航</div>
-        <nav class="nav">
-          <a href="/"><span class="ni">⌂</span>学习工作台</a>
-          <a href="/onboarding"><span class="ni">🧭</span>学习规划</a>
-          <a href="/learning" class="active"><span class="ni">📝</span>材料练习</a>
-        </nav>
-        <div class="section-label">学习资料</div>
-        <h1>我的材料</h1>
-        <p class="muted">选择一份材料，开始有针对性的练习。</p>
+  <a class="skip" href="#workspace">跳到练习内容</a>
+  <div class="study-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="logo"><svg class="ui-icon" aria-hidden="true"><use href="/static/assets/ui-icons.svg#book"/></svg></span><span class="brand-name">AI 学习助手</span></a>
+    <nav class="nav" aria-label="主导航">
+      <a href="/"><svg class="ui-icon" aria-hidden="true"><use href="/static/assets/ui-icons.svg#home"/></svg><span>学习工作台</span></a>
+      <a href="/onboarding"><svg class="ui-icon" aria-hidden="true"><use href="/static/assets/ui-icons.svg#calendar"/></svg><span>学习规划</span></a>
+      <a href="/learning" aria-current="page"><svg class="ui-icon" aria-hidden="true"><use href="/static/assets/ui-icons.svg#file"/></svg><span>材料练习</span></a>
+    </nav>
+  </aside>
+    <main class="study-page">
+      <p class="breadcrumb"><a href="/">AI 学习助手</a> <span aria-hidden="true">›</span> 材料练习</p>
+      <header class="page-head">
+        <h1>材料练习</h1>
         <details class="upload-panel" id="upload-panel">
-          <summary>＋ 添加学习材料</summary>
-          <div class="upload-body">
-            <label for="file">选择文件</label
-            ><input
-              id="file"
-              type="file"
-              accept=".pdf,.docx,.pptx,.xlsx,.csv,.html,.htm,.txt,.md"
-              aria-describedby="file-help"
-            />
-            <p id="file-help" class="small muted">
-              PDF、DOCX、PPTX、XLSX、CSV、HTML、TXT、MD。最多 20
-              MB；扫描件暂不支持。
-            </p>
-            <button id="upload">上传并提取知识点</button>
+          <summary class="ui-btn">＋ 上传材料</summary>
+          <div class="ui-panel upload-body">
+            <label for="file">选择学习文件</label>
+            <input id="file" type="file" accept=".pdf,.docx,.pptx,.xlsx,.csv,.html,.htm,.txt,.md" aria-describedby="file-help" />
+            <p id="file-help" class="small muted">PDF、DOCX、PPTX、XLSX、CSV、HTML、TXT、MD。最多 20 MB；扫描件暂不支持。</p>
+            <button class="ui-btn" id="upload" type="button">上传并提取知识点</button>
           </div>
         </details>
-        <label class="search-label" for="search">查找材料</label
-        ><input id="search" type="search" placeholder="输入材料名称" />
-        <div id="materials" class="material-list"></div>
-      </aside>
-      <main id="workspace" class="workspace">
-        <div class="status-wrap">
-          <p id="status" role="status" aria-live="polite" aria-atomic="true">
-            正在加载材料…
-          </p>
+      </header>
+      <div class="status-wrap"><p id="status" role="status" aria-live="polite" aria-atomic="true">正在加载材料…</p></div>
+      <div class="practice-grid">
+        <div class="material-column">
+          <button type="button" id="library-toggle" class="library-toggle ui-btn secondary" aria-expanded="false" aria-controls="material-library">选择 / 管理材料</button>
+          <aside id="material-library" class="ui-panel library" aria-labelledby="materials-heading">
+            <header class="panel-head"><h2 id="materials-heading">我的材料</h2></header>
+            <input id="search" type="search" placeholder="搜索材料" aria-label="搜索材料" />
+            <div id="materials" class="material-list"></div>
+          </aside>
         </div>
-        <header class="workspace-head">
-          <span class="section-label">练习工作区</span>
-          <h2 id="heading">今天，练习什么？</h2>
-          <p id="subtitle" class="muted">
-            从左侧选择材料，或上传你正在学习的内容。
-          </p>
-        </header>
-        <div class="workspace-scroll" tabindex="0" aria-label="练习内容滚动区">
-        <div id="empty" class="empty-state">
-          <span class="empty-mark" aria-hidden="true">01 / 03</span>
-          <h3>把阅读变成真正的理解</h3>
-          <p>
-            选择材料后，系统会根据知识点生成练习。<br />每次错误都会帮助下一轮更准确地检测你的理解。
-          </p>
-          <ol class="steps">
-            <li>选择材料</li>
-            <li>完成练习</li>
-            <li>回看反馈</li>
-          </ol>
-        </div>
-        <section id="overview" hidden aria-label="材料概览">
-          <div id="stats" class="stats"></div>
-          <div class="practice-start" id="controls" hidden>
+        <section id="workspace" class="ui-panel practice-workspace" aria-labelledby="heading">
+          <header class="practice-head">
             <div>
-              <h3>开始一轮练习</h3>
-              <p class="muted small">
-                优先覆盖薄弱知识点，并参考你之前的错误生成新题。
-              </p>
+              <h2 id="heading">选择学习材料</h2>
+              <p id="subtitle" class="small muted"></p>
+              <div id="stats" class="stats" hidden></div>
             </div>
-            <div class="start-actions">
-              <label for="count"
-                >题数
-                <select id="count">
-                  <option>1</option>
-                  <option>3</option>
-                  <option selected>5</option>
-                </select></label
-              ><button id="generate">生成练习 →</button>
+            <div id="controls" class="start-actions" hidden>
+              <label for="count"><span>题数</span>
+                <select id="count"><option>1</option><option>3</option><option selected>5</option></select>
+              </label>
+              <button class="ui-btn compact" id="generate" type="button">生成练习</button>
             </div>
+          </header>
+          <div id="empty" class="empty-state"><p>从材料列表挑一份文件，或上传新的材料。</p></div>
+          <div id="overview" hidden><p class="small muted">优先覆盖薄弱知识点，并参考你之前的错误生成新题。</p></div>
+          <div id="practice-tabs" class="practice-tabs" role="group" aria-label="练习视图" hidden>
+            <button id="quiz-tab" type="button" aria-controls="quiz" aria-pressed="true">本轮练习</button>
+            <button id="report-tab" type="button" aria-controls="report" aria-pressed="false" disabled>答题报告</button>
           </div>
+          <form id="quiz" hidden>
+            <div class="quiz-toolbar">
+              <span id="progress" class="small muted" aria-live="polite"></span>
+              <progress id="answer-progress" aria-label="作答进度"></progress>
+            </div>
+            <div id="questions"></div>
+            <div class="question-navigation" id="question-navigation">
+              <button class="ui-btn secondary compact" id="previous-question" type="button">上一题</button>
+              <span id="question-position" class="small muted" aria-live="polite"></span>
+              <button class="ui-btn secondary compact" id="next-question" type="button">下一题</button>
+            </div>
+            <div class="submit-bar" id="submit-bar">
+              <span id="draft-note" class="muted small">答案自动保存在此浏览器</span>
+              <button class="ui-btn" id="submit-quiz" type="submit">提交并查看报告</button>
+            </div>
+          </form>
+          <section id="report" hidden aria-label="答题报告"></section>
         </section>
-        <form id="quiz" hidden>
-          <div class="quiz-toolbar">
-            <h3>本轮练习</h3>
-            <span id="progress" class="muted small"></span>
+        <aside class="ui-panel practice-knowledge" aria-labelledby="knowledge-heading">
+          <header class="panel-head"><h2 id="knowledge-heading">知识点与学习记录</h2></header>
+          <p id="knowledge-empty" class="small muted">选择材料后查看对应知识点。</p>
+          <div id="knowledge-panel" hidden>
+            <div id="knowledge"></div>
+            <p class="small muted knowledge-help">练习权重越高，该知识点越容易被抽到。</p>
           </div>
-          <div id="questions"></div>
-          <div class="submit-bar">
-            <span id="draft-note" class="muted small"
-              >答案自动保存在此浏览器</span
-            ><button type="submit">提交并查看报告 →</button>
-          </div>
-        </form>
-        <section id="report" hidden aria-label="答题报告"></section>
-        <details id="knowledge-panel" class="knowledge-panel" hidden>
-          <summary>知识点与学习记录</summary>
-          <p class="small muted">
-            权重越高，越容易在后续练习中出现；不代表能力分数。
-          </p>
-          <div id="knowledge"></div>
-        </details>
-        <details id="trace-box" class="technical" hidden>
-          <summary>运行详情</summary>
-          <pre id="trace"></pre>
-        </details>
-        </div>
-      </main>
-    </div>
-    <script type="module" src="/static/js/learning.js?v=material-cards"></script>
+          <details id="trace-box" class="technical" hidden>
+            <summary>运行详情</summary>
+            <pre id="trace"></pre>
+          </details>
+        </aside>
+      </div>
+    </main>
+  </div>
+  <script type="module" src="/static/js/learning.js?v=workspace-layout"></script>
   </body>
 </html>

@@ -18,6 +18,7 @@ export const TOOL_META = {
   user_context: { icon: "👤", name: "用户画像", hint: "读取用户背景（模拟数据）" },
   youtube_search: { icon: "▶️", name: "YouTube 搜索", hint: "YouTube Data API" },
   xiaohongshu_search: { icon: "📕", name: "小红书搜索", hint: "Apify 爬虫" },
+  local_xhs_search: { icon: "📕", name: "小红书搜索", hint: "本机 Chrome 抓取 / 本地缓存" },
   mock_search: { icon: "🗂️", name: "模拟检索", hint: "离线模拟数据" },
   annotate: { icon: "✍️", name: "资源点评", hint: "DeepSeek 结合用户情况点评" },
   goal_planner: { icon: "🗺️", name: "GoalPlannerAgent", hint: "DeepSeek 制定学习步骤" },

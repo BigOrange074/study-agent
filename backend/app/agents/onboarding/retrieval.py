@@ -7,6 +7,7 @@
   不会让整个 onboarding 流程因此报 502。
 - search_external_resources: 默认模拟实现；通过 EXTERNAL_RETRIEVAL_PROVIDER（逗号分隔，可同时
   启用多个）接入真实渠道：
+    - local_xhs：本机 Chrome 抓取小红书搜索结果和笔记正文，不调用付费接口
     - apify_xhs：Apify 小红书 (rednote) 爬虫，按量计费
     - youtube：YouTube Data API，免费配额（按次数限额，不是金钱）
   两个真实渠道都优先查本地缓存（resources 表）再决定是否真的调用外部接口，见 resource_cache.py。
@@ -71,6 +72,13 @@ def search_external_resources(query: str) -> list[ExternalResource]:
     for provider in providers:
         if provider == "mock":
             results.extend(_search_mock_tracked(query))
+        elif provider == "local_xhs":
+            from app.agents.onboarding import local_xhs
+            from app.agents.onboarding.resource_cache import search_with_cache
+
+            results.extend(search_with_cache(
+                "xiaohongshu", query, local_xhs.fetch, tool_name="local_xhs_search"
+            ))
         elif provider == "apify_xhs":
             from app.agents.onboarding import apify_xhs
             from app.agents.onboarding.resource_cache import search_with_cache

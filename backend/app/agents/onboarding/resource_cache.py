@@ -32,10 +32,16 @@ class CacheableItem:
     metadata: dict = field(default_factory=dict)
 
 
-def search_with_cache(source: str, query: str, fetch: Callable[[str], list[CacheableItem]]) -> list[ExternalResource]:
+def search_with_cache(
+    source: str,
+    query: str,
+    fetch: Callable[[str], list[CacheableItem]],
+    *,
+    tool_name: str | None = None,
+) -> list[ExternalResource]:
     """先查本地缓存；命中就直接返回、不花钱/不耗配额。没有命中才真正调用 fetch，并把结果写回缓存。"""
     label = f"{_DISPLAY_SOURCE.get(source, source)} 搜索"
-    with tool_call(f"{source}_search", label, detail=query) as call:
+    with tool_call(tool_name or f"{source}_search", label, detail=query) as call:
         cached = _find_cached(source, query)
         if cached:
             call.result = f"命中本地缓存 {len(cached)} 条"
